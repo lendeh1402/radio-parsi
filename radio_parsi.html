@@ -7,13 +7,15 @@
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
     :root {
-      --bg: #080c12;
-      --surface: #111824;
-      --surface-2: #172130;
-      --card-active: #0d241c;
-      --border: #223247;
+      --bg: #070b11;
+      --surface: #101824;
+      --surface-2: #162233;
+      --surface-hover: #1b2a40;
+      --card-active: #0c261e;
+      --border: #23354d;
       --accent: #10b981;
-      --accent-2: #38bdf8;
+      --accent-soft: rgba(16, 185, 129, 0.16);
+      --cyan: #38bdf8;
       --text: #f8fafc;
       --muted: #94a3b8;
       --danger: #ef4444;
@@ -26,47 +28,171 @@
 
     body {
       margin: 0;
-      padding: 16px 16px 148px 16px;
-      background: radial-gradient(circle at top, #101b2d 0%, var(--bg) 55%);
+      padding: 14px 14px 136px 14px;
+      background:
+        radial-gradient(circle at 15% 0%, rgba(16, 185, 129, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 5%, rgba(56, 189, 248, 0.12), transparent 45%),
+        var(--bg);
       color: var(--text);
       font-family: Tahoma, Vazirmatn, sans-serif;
       min-height: 100vh;
     }
 
-    .header {
-      background: rgba(17, 24, 36, 0.92);
+    .top-header {
+      background: linear-gradient(145deg, rgba(19, 29, 44, 0.96), rgba(12, 19, 30, 0.96));
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin-bottom: 14px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+      margin-bottom: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
     }
 
-    .title-row {
+    .app-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
     }
 
     h1 {
       margin: 0;
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 700;
-      letter-spacing: -0.2px;
     }
 
     .badge-count {
-      background: rgba(16, 185, 129, 0.14);
+      background: var(--accent-soft);
       border: 1px solid rgba(16, 185, 129, 0.35);
       color: #6ee7b7;
-      padding: 4px 12px;
+      padding: 4px 11px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
+    }
+
+    .active-banner {
+      background: linear-gradient(135deg, rgba(22, 34, 51, 0.95), rgba(14, 24, 38, 0.95));
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .active-banner.is-playing {
+      border-color: rgba(16, 185, 129, 0.65);
+      background: linear-gradient(135deg, rgba(13, 42, 33, 0.95), rgba(11, 27, 25, 0.95));
+    }
+
+    .active-banner.is-error {
+      border-color: rgba(239, 68, 68, 0.65);
+    }
+
+    .banner-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .banner-kicker {
+      font-size: 11px;
+      color: var(--cyan);
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    .active-banner.is-playing .banner-kicker {
+      color: #6ee7b7;
+    }
+
+    .active-banner.is-error .banner-kicker {
+      color: #fca5a5;
+    }
+
+    .banner-title {
+      font-size: 15px;
+      font-weight: 700;
+      text-align: left;
+      direction: ltr;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .banner-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .equalizer {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 26px;
+      padding: 4px 8px;
+      border-radius: 10px;
+      background: rgba(7, 11, 17, 0.65);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .eq-bar {
+      width: 4px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--muted);
+      transition: background 0.2s ease;
+    }
+
+    .equalizer.active .eq-bar {
+      background: var(--accent);
+      animation: eqBounce 0.75s ease-in-out infinite;
+    }
+
+    .equalizer.active .eq-bar:nth-child(2) {
+      animation-delay: 0.12s;
+      background: #34d399;
+    }
+
+    .equalizer.active .eq-bar:nth-child(3) {
+      animation-delay: 0.24s;
+      background: var(--cyan);
+    }
+
+    .equalizer.active .eq-bar:nth-child(4) {
+      animation-delay: 0.36s;
+      background: #34d399;
+    }
+
+    .equalizer.active .eq-bar:nth-child(5) {
+      animation-delay: 0.48s;
+      background: var(--accent);
+    }
+
+    @keyframes eqBounce {
+      0%, 100% { height: 5px; }
+      50% { height: 22px; }
     }
 
     .controls-bar {
@@ -77,13 +203,13 @@
 
     .search-input {
       flex: 1;
-      min-width: 180px;
+      min-width: 170px;
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px 12px;
-      font-size: 14px;
+      font-size: 13px;
       outline: none;
     }
 
@@ -96,8 +222,8 @@
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 10px 13px;
-      font-size: 13px;
+      padding: 10px 12px;
+      font-size: 12px;
       cursor: pointer;
     }
 
@@ -111,22 +237,22 @@
     .stations-list {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
     }
 
     .station-card {
-      background: linear-gradient(180deg, rgba(20, 29, 44, 0.96) 0%, rgba(15, 22, 34, 0.96) 100%);
+      background: linear-gradient(180deg, rgba(20, 30, 46, 0.96), rgba(14, 21, 33, 0.96));
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 14px;
+      padding: 13px 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+      gap: 9px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
     }
 
     .station-card.playing {
-      background: linear-gradient(180deg, #112a22 0%, var(--card-active) 100%);
+      background: linear-gradient(180deg, rgba(16, 45, 35, 0.96), var(--card-active));
       border-color: var(--accent);
     }
 
@@ -140,11 +266,12 @@
     .station-tag {
       font-size: 11px;
       font-weight: 700;
-      padding: 4px 10px;
+      padding: 3px 10px;
       border-radius: 999px;
       background: rgba(56, 189, 248, 0.14);
       border: 1px solid rgba(56, 189, 248, 0.3);
       color: #7dd3fc;
+      flex-shrink: 0;
     }
 
     .station-name {
@@ -158,7 +285,7 @@
     .station-meta {
       font-size: 12px;
       color: var(--muted);
-      line-height: 1.6;
+      line-height: 1.55;
       text-align: left;
       direction: ltr;
       word-break: break-word;
@@ -169,17 +296,16 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding-top: 2px;
     }
 
     .fav-btn {
-      width: 42px;
-      height: 38px;
-      border-radius: 11px;
+      width: 40px;
+      height: 36px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--text);
-      font-size: 18px;
+      font-size: 17px;
       cursor: pointer;
     }
 
@@ -193,12 +319,12 @@
       background: var(--accent);
       color: #052016;
       border: none;
-      border-radius: 11px;
-      padding: 9px 18px;
-      font-size: 14px;
+      border-radius: 10px;
+      padding: 8px 18px;
+      font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      min-width: 112px;
+      min-width: 108px;
     }
 
     .play-btn.playing {
@@ -216,21 +342,14 @@
       bottom: 0;
       left: 0;
       right: 0;
-      background: rgba(13, 19, 29, 0.97);
+      background: rgba(12, 18, 28, 0.97);
       border-top: 1px solid var(--border);
-      padding: 12px 16px;
+      padding: 10px 14px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
       z-index: 99;
       box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
-    }
-
-    .player-title {
-      font-size: 15px;
-      font-weight: 700;
-      text-align: left;
-      direction: ltr;
     }
 
     .player-status {
@@ -292,17 +411,36 @@
   </style>
 </head>
 <body>
-  <div class="header">
-    <div class="title-row">
-      <h1>رادیو پارسی</h1>
+  <div class="top-header">
+    <div class="app-bar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>رادیو پارسی</h1>
+      </div>
       <span class="badge-count" id="stationCount">در حال بارگذاری...</span>
     </div>
+
+    <div class="active-banner" id="activeBanner">
+      <div class="banner-info">
+        <div class="banner-kicker" id="bannerKicker">شبکه انتخاب‌شده</div>
+        <div class="banner-title" id="bannerTitle">هیچ شبکه‌ای انتخاب نشده است</div>
+        <div class="banner-sub" id="bannerSub">آماده پخش زنده</div>
+      </div>
+      <div class="equalizer" id="equalizer" aria-hidden="true">
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+      </div>
+    </div>
+
     <div class="controls-bar">
       <input
         type="text"
         id="searchInput"
         class="search-input"
-        placeholder="جستجو (گلها، ایران، جوان، پیام، نواهنگ، همراه...)"
+        placeholder="جستجو (آمریکا، گلها، ایران، جوان، پیام، فردا...)"
       />
       <button id="favFilterBtn" class="filter-btn">علاقه‌مندی‌ها</button>
       <button id="refreshBtn" class="filter-btn active">بروزرسانی</button>
@@ -312,7 +450,6 @@
   <div id="stationsList" class="stations-list"></div>
 
   <div class="player-bar">
-    <div id="playerTitle" class="player-title">هیچ شبکه‌ای انتخاب نشده است</div>
     <div id="playerStatus" class="player-status">آماده پخش</div>
     <div class="player-controls">
       <button id="stopBtn" class="stop-btn">توقف</button>
@@ -329,6 +466,18 @@
 
     const CURATED_STATIONS = [
       {
+        id: "voa-persian",
+        name: "رادیو آمریکا | VOA Persian",
+        country: "USA • Persian Service",
+        tags: "voa,america,آمریکا,persian,farsi,news",
+        badge: "رادیو آمریکا",
+        preferDirect: false,
+        urls: [
+          "https://voa-ingest.akamaized.net/hls/live/2033876/tvmashup/playlist.m3u8",
+          "https://stream.zeno.fm/voapersian"
+        ]
+      },
+      {
         id: "golha-external",
         name: "Radio Golha (خارجی / اینترنتی)",
         country: "International • Persian Classical",
@@ -337,129 +486,7 @@
         preferDirect: false,
         urls: [
           "https://stream.zeno.fm/persiannostalgia",
-          "https://stream.zeno.fm/persianpop",
-          "http://213.73.255.244:10700"
-        ]
-      },
-      {
-        id: "intl-radio-hamrah",
-        name: "رادیو همراه | Radio Hamrah",
-        country: "USA • Persian",
-        tags: "hamrah,همراه,persian,farsi,radio",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://stream.radiohamrah.com/RadioHamrahAAC"
-        ]
-      },
-      {
-        id: "intl-kirn-670",
-        name: "KIRN 670 AM Persian",
-        country: "USA • Los Angeles Persian",
-        tags: "kirn,670,persian,iran,los angeles",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://208.43.166.220:9000"
-        ]
-      },
-      {
-        id: "intl-gramophone",
-        name: "رادیو گرامافون | Radio Gramophone",
-        country: "International • Persian",
-        tags: "gramophone,گرامافون,persian,nostalgia,music",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://majestic.wavestreamer.com:2285/Live"
-        ]
-      },
-      {
-        id: "intl-radio-shoma",
-        name: "رادیو شما | Radio Shoma",
-        country: "International • Persian",
-        tags: "shoma,شما,persian,iran,music",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://5303.live.streamtheworld.com/RADIO_SHOMA_SC"
-        ]
-      },
-      {
-        id: "intl-iranian-london",
-        name: "رادیو ایرانیان لندن | Iranian London",
-        country: "UK • London Persian",
-        tags: "london,لندن,persian,iranian,radio",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://ghost.wavestreamer.com:7716/stream/1/"
-        ]
-      },
-      {
-        id: "intl-radio-sonnati",
-        name: "رادیو سنتی | Radio Sonnati",
-        country: "International • Persian Traditional",
-        tags: "sonnati,سنتی,persian,traditional,iran",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://213.73.255.244:10700"
-        ]
-      },
-      {
-        id: "intl-radio-donya",
-        name: "رادیو دونیا | Radio Donya",
-        country: "International • Persian",
-        tags: "donya,دونیا,persian,iran,music",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://gig.casthost.net:8002/stream"
-        ]
-      },
-      {
-        id: "intl-rangarang-1",
-        name: "رادیو رنگارنگ ۱ | Rangarang 1",
-        country: "USA • Persian",
-        tags: "rangarang,رنگارنگ,persian,iran",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://audio.rangarang.us:8000/stream/4/"
-        ]
-      },
-      {
-        id: "intl-radio-pouya",
-        name: "رادیو پویا | Radio Pouya",
-        country: "International • Persian",
-        tags: "pouya,پویا,persian,iran",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://209.73.138.42:2877/Live"
-        ]
-      },
-      {
-        id: "intl-radio-faaz",
-        name: "رادیو فاز | Radio Faaz",
-        country: "International • Persian",
-        tags: "faaz,فاز,persian,iran,music",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://www.radiofaaz.com:8000/radiofaaz"
-        ]
-      },
-      {
-        id: "intl-radio-hamsafar",
-        name: "رادیو همسفر | Radio Hamsafar",
-        country: "International • Persian",
-        tags: "hamsafar,همسفر,persian,iran",
-        badge: "خارجی",
-        preferDirect: false,
-        urls: [
-          "http://94.254.1.16:8000"
+          "https://stream.zeno.fm/persianpop"
         ]
       },
       {
@@ -587,7 +614,11 @@
     const searchInputEl = document.getElementById("searchInput");
     const favFilterBtn = document.getElementById("favFilterBtn");
     const refreshBtn = document.getElementById("refreshBtn");
-    const playerTitleEl = document.getElementById("playerTitle");
+    const activeBannerEl = document.getElementById("activeBanner");
+    const bannerKickerEl = document.getElementById("bannerKicker");
+    const bannerTitleEl = document.getElementById("bannerTitle");
+    const bannerSubEl = document.getElementById("bannerSub");
+    const equalizerEl = document.getElementById("equalizer");
     const playerStatusEl = document.getElementById("playerStatus");
     const stopBtn = document.getElementById("stopBtn");
     const switchServerBtn = document.getElementById("switchServerBtn");
@@ -604,6 +635,36 @@
     let playTimer = null;
     let attemptToken = 0;
 
+    function syncVisualState(mode, titleText, statusText, subText) {
+      activeBannerEl.classList.remove("is-playing", "is-error");
+      equalizerEl.classList.remove("active");
+      statusDotEl.classList.remove("error");
+
+      if (titleText !== undefined) {
+        bannerTitleEl.textContent = titleText;
+      }
+      if (statusText !== undefined) {
+        playerStatusEl.textContent = statusText;
+      }
+      if (subText !== undefined) {
+        bannerSubEl.textContent = subText;
+      }
+
+      if (mode === "playing") {
+        activeBannerEl.classList.add("is-playing");
+        equalizerEl.classList.add("active");
+        bannerKickerEl.textContent = "در حال پخش زنده • رقص نور فعال";
+      } else if (mode === "connecting") {
+        bannerKickerEl.textContent = "در حال برقراری ارتباط";
+      } else if (mode === "error") {
+        activeBannerEl.classList.add("is-error");
+        statusDotEl.classList.add("error");
+        bannerKickerEl.textContent = "وضعیت اتصال";
+      } else {
+        bannerKickerEl.textContent = "شبکه انتخاب‌شده";
+      }
+    }
+
     function isPersianStation(station) {
       const text = `${station.name || ""} ${station.country || ""} ${station.tags || ""} ${station.language || ""}`.toLowerCase();
       const hasPersianScript = /[\u0600-\u06FF]/.test(station.name || "") || /[\u0600-\u06FF]/.test(station.tags || "");
@@ -612,6 +673,7 @@
         text.includes("farsi") ||
         text.includes("iran") ||
         text.includes("irib") ||
+        text.includes("voa") ||
         text.includes("afghan");
 
       const blockNonPersian =
@@ -671,9 +733,7 @@
       currentStation = null;
       currentCandidates = [];
       currentCandidateIndex = 0;
-      playerTitleEl.textContent = "هیچ شبکه‌ای انتخاب نشده است";
-      playerStatusEl.textContent = "متوقف شد";
-      statusDotEl.classList.remove("error");
+      syncVisualState("idle", "هیچ شبکه‌ای انتخاب نشده است", "متوقف شد", "آماده پخش زنده");
       renderStations();
     }
 
@@ -686,8 +746,8 @@
           clearTimeout(playTimer);
           playTimer = null;
         }
-        playerStatusEl.textContent = `در حال پخش زنده • ${serverLabel}`;
-        statusDotEl.classList.remove("error");
+        syncVisualState("playing", station.name, `در حال پخش زنده • ${serverLabel}`, `${station.country} • ${serverLabel}`);
+        renderStations();
       }).catch(() => {
         if (token !== attemptToken) return;
         tryPlayCandidate(station, candidates, index + 1);
@@ -700,8 +760,12 @@
 
       if (!candidates || index >= candidates.length) {
         destroyHls();
-        playerStatusEl.textContent = "این شبکه در این لحظه پاسخ نداد؛ تغییر سرور یا شبکه دیگری را بزنید";
-        statusDotEl.classList.add("error");
+        syncVisualState(
+          "error",
+          station.name,
+          "این شبکه در این لحظه پاسخ نداد؛ تغییر سرور یا شبکه دیگری را بزنید",
+          "اتصال برقرار نشد"
+        );
         renderStations();
         return;
       }
@@ -713,9 +777,7 @@
       const targetUrl = candidates[index];
       const serverLabel = `سرور ${index + 1} از ${candidates.length}`;
 
-      playerTitleEl.textContent = station.name;
-      playerStatusEl.textContent = `در حال اتصال... • ${serverLabel}`;
-      statusDotEl.classList.remove("error");
+      syncVisualState("connecting", station.name, `در حال اتصال... • ${serverLabel}`, `${station.country} • ${serverLabel}`);
       renderStations();
 
       destroyHls();
@@ -745,8 +807,8 @@
               clearTimeout(playTimer);
               playTimer = null;
             }
-            playerStatusEl.textContent = `در حال پخش زنده • ${serverLabel}`;
-            statusDotEl.classList.remove("error");
+            syncVisualState("playing", station.name, `در حال پخش زنده • ${serverLabel}`, `${station.country} • ${serverLabel}`);
+            renderStations();
           }).catch(() => {
             playDirectAudio(targetUrl, station, candidates, index, serverLabel, token);
           });
@@ -762,6 +824,18 @@
         playDirectAudio(targetUrl, station, candidates, index, serverLabel, token);
       }
     }
+
+    audio.onplaying = () => {
+      if (!currentStation) return;
+      const serverLabel = `سرور ${currentCandidateIndex + 1} از ${currentCandidates.length}`;
+      syncVisualState("playing", currentStation.name, `در حال پخش زنده • ${serverLabel}`, `${currentStation.country} • ${serverLabel}`);
+      renderStations();
+    };
+
+    audio.onpause = () => {
+      if (!currentStation || audio.ended) return;
+      equalizerEl.classList.remove("active");
+    };
 
     audio.onerror = () => {
       if (!currentStation) return;
@@ -797,9 +871,10 @@
         const isCurrent = currentStation && currentStation.id === st.id;
         const isFav = favorites.includes(st.id);
         const hasError = isCurrent && statusDotEl.classList.contains("error");
+        const isActuallyPlaying = isCurrent && !hasError && !audio.paused;
 
         const card = document.createElement("div");
-        card.className = `station-card ${isCurrent && !hasError ? "playing" : ""}`;
+        card.className = `station-card ${isActuallyPlaying ? "playing" : ""}`;
 
         const topRow = document.createElement("div");
         topRow.className = "station-top";
@@ -828,8 +903,8 @@
         favBtn.onclick = () => toggleFavorite(st.id);
 
         const playBtn = document.createElement("button");
-        playBtn.className = `play-btn ${isCurrent && !hasError ? "playing" : ""} ${hasError ? "error" : ""}`;
-        playBtn.textContent = isCurrent && !hasError ? "در حال پخش" : (hasError ? "تلاش مجدد" : "پخش");
+        playBtn.className = `play-btn ${isActuallyPlaying ? "playing" : ""} ${hasError ? "error" : ""}`;
+        playBtn.textContent = isActuallyPlaying ? "در حال پخش" : (hasError ? "تلاش مجدد" : "پخش");
         playBtn.onclick = () => {
           if (isCurrent && !audio.paused) {
             stopPlayback();
@@ -850,10 +925,11 @@
     }
 
     async function loadApiStations() {
-      stationCountEl.textContent = "در حال بارگذاری...";
+      stationCountEl.textContent = "در حال بروزرسانی...";
       const endpoints = [
         "https://de1.api.radio-browser.info/json/stations/bylanguage/persian?limit=200&hidebroken=true",
-        "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=150&hidebroken=true"
+        "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=150&hidebroken=true",
+        "https://de1.api.radio-browser.info/json/stations/byname/voa?limit=50&hidebroken=true"
       ];
 
       const fetched = [];
@@ -866,14 +942,16 @@
             data.forEach((item, i) => {
               const streamUrl = item.url_resolved || item.url;
               if (!streamUrl) return;
+              const lowerCountry = (item.country || "").toLowerCase();
+              const isIran = lowerCountry.includes("iran");
               fetched.push({
                 id: item.stationuuid || `rb-${i}-${item.name}`,
                 name: (item.name || "شبکه رادیویی").trim(),
                 country: item.country || "Persian",
                 tags: item.tags || "persian",
                 language: item.language || "persian",
-                badge: "فارسی",
-                preferDirect: false,
+                badge: isIran ? "داخلی" : "خارجی",
+                preferDirect: isIran,
                 urls: [streamUrl]
               });
             });
