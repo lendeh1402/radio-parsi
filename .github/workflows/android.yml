@@ -1,849 +1,163 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>رادیو پارسی</title>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-  <style>
-    :root {
-      --bg: #0b0f14;
-      --card: #131a22;
-      --card-active: #10241c;
-      --border: #233040;
-      --accent: #10b981;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
-      --danger: #ef4444;
-    }
+name: Build Radio Parsi APK
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 
-    body {
-      margin: 0;
-      padding: 16px 16px 120px 16px;
-      background: var(--bg);
-      color: var(--text);
-      font-family: Tahoma, Vazirmatn, sans-serif;
-    }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-    .header {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
 
-    .title-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
+      - name: Install Android SDK 34
+        run: |
+          SDK_DIR=$HOME/android-sdk
+          mkdir -p $SDK_DIR/cmdline-tools
+          curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
+          unzip -q cmdline-tools.zip -d $SDK_DIR/cmdline-tools
+          mv $SDK_DIR/cmdline-tools/cmdline-tools $SDK_DIR/cmdline-tools/latest
+          yes | $SDK_DIR/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK_DIR "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
+          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
+          echo "$SDK_DIR/platform-tools" >> $GITHUB_PATH
 
-    h1 {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 700;
-    }
+      - name: Prepare project files and assets
+        run: |
+          mkdir -p app/src/main/assets app/src/main/java/ir/radioparsi/app
+          cp radio_parsi.html app/src/main/assets/index.html
 
-    .badge-count {
-      background: #18222f;
-      border: 1px solid var(--border);
-      color: var(--accent);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-    }
-
-    .controls-bar {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .search-input {
-      flex: 1;
-      min-width: 180px;
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 14px;
-      outline: none;
-    }
-
-    .search-input:focus {
-      border-color: var(--accent);
-    }
-
-    .filter-btn {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    .filter-btn.active {
-      background: var(--accent);
-      color: #062016;
-      border-color: var(--accent);
-      font-weight: 700;
-    }
-
-    .stations-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .station-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .station-card.playing {
-      background: var(--card-active);
-      border-color: var(--accent);
-    }
-
-    .station-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .station-tag {
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 8px;
-      background: #1b2838;
-      color: #93c5fd;
-    }
-
-    .station-name {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      text-align: left;
-      direction: ltr;
-    }
-
-    .station-meta {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.6;
-      text-align: left;
-      direction: ltr;
-      word-break: break-word;
-    }
-
-    .station-actions {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 2px;
-    }
-
-    .fav-btn {
-      width: 42px;
-      height: 38px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #17202b;
-      color: var(--text);
-      font-size: 18px;
-      cursor: pointer;
-    }
-
-    .fav-btn.active {
-      color: #f43f5e;
-      border-color: #f43f5e;
-    }
-
-    .play-btn {
-      background: var(--accent);
-      color: #062016;
-      border: none;
-      border-radius: 10px;
-      padding: 9px 18px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      min-width: 110px;
-    }
-
-    .play-btn.playing {
-      background: #10b981;
-      color: #041b12;
-    }
-
-    .play-btn.error {
-      background: var(--danger);
-      color: #fff;
-    }
-
-    .player-bar {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: #111720;
-      border-top: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      z-index: 99;
-    }
-
-    .player-title {
-      font-size: 15px;
-      font-weight: 700;
-      text-align: left;
-      direction: ltr;
-    }
-
-    .player-status {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .player-controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .stop-btn {
-      background: var(--accent);
-      color: #052016;
-      border: none;
-      border-radius: 10px;
-      padding: 8px 16px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .server-btn {
-      background: #1b2430;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 14px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    .status-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      display: inline-block;
-      margin-left: auto;
-    }
-
-    .status-dot.error {
-      background: var(--danger);
-    }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div class="title-row">
-      <h1>رادیو پارسی</h1>
-      <span class="badge-count" id="stationCount">در حال بارگذاری...</span>
-    </div>
-    <div class="controls-bar">
-      <input
-        type="text"
-        id="searchInput"
-        class="search-input"
-        placeholder="جستجوی رادیو (گلها، فردا، جوان، نواهنگ، پیام...)"
-      />
-      <button id="favFilterBtn" class="filter-btn">علاقه‌مندی‌ها</button>
-      <button id="curatedFilterBtn" class="filter-btn active">همه فارسی‌ها</button>
-    </div>
-  </div>
-
-  <div id="stationsList" class="stations-list"></div>
-
-  <div class="player-bar">
-    <div id="playerTitle" class="player-title">هیچ شبکه‌ای انتخاب نشده است</div>
-    <div id="playerStatus" class="player-status">آماده پخش</div>
-    <div class="player-controls">
-      <button id="stopBtn" class="stop-btn">توقف</button>
-      <button id="switchServerBtn" class="server-btn">تغییر سرور</button>
-      <span id="statusDot" class="status-dot"></span>
-    </div>
-  </div>
-
-  <audio id="audioPlayer" preload="none"></audio>
-
-  <script>
-    const PROXY_BASE = "https://solitary-paper-0b54.nova-d993f2.workers.dev/?url=";
-
-    const CURATED_STATIONS = [
-      {
-        id: "golha-radio",
-        name: "رادیو گلها | Radio Golha",
-        country: "Iran • Persian",
-        tags: "golha,گلها,موسیقی ایرانی,سنتی,persian,iran",
-        badge: "گلها",
-        preferDirect: true,
-        urls: [
-          "https://stream.radiojavan.com/golha",
-          "https://s1.radiojavan.com/golha"
-        ]
-      },
-      {
-        id: "irib-javan",
-        name: "رادیو جوان | IRIB Radio Javan",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,javan,جوان,persian,radio",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiojavan/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiojavan/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-payam",
-        name: "رادیو پیام | IRIB Radio Payam",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,payam,پیام,موسیقی,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiopayam/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiopayam/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-iran",
-        name: "رادیو ایران | IRIB Radio Iran",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,radio iran,رادیو ایران,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radioiran/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radioiran/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-farhang",
-        name: "رادیو فرهنگ | IRIB Radio Farhang",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,farhang,فرهنگ,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiofarhang/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiofarhang/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-ava",
-        name: "رادیو آوا | IRIB Radio Ava",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,ava,آوا,موسیقی,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radioava/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radioava/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-maaref",
-        name: "رادیو معارف | IRIB Radio Maaref",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,maaref,معارف,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiomaaref/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiomaaref/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-quran",
-        name: "رادیو قرآن | IRIB Radio Quran",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,quran,قرآن,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radioquran/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radioquran/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-varzesh",
-        name: "رادیو ورزش | IRIB Radio Varzesh",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,varzesh,ورزش,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiovarzesh/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiovarzesh/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-namayesh",
-        name: "رادیو نمایش | IRIB Radio Namayesh",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,namayesh,نمایش,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radionamayesh/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radionamayesh/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-salamat",
-        name: "رادیو سلامت | IRIB Radio Salamat",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,salamat,سلامت,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiosalamat/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiosalamat/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-tehran",
-        name: "رادیو تهران | IRIB Radio Tehran",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,tehran,تهران,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiotehran/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiotehran/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-goftego",
-        name: "رادیو گفتگو | IRIB Radio Goftego",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,goftego,گفتگو,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiogoftego/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiogoftego/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-eqtesad",
-        name: "رادیو اقتصاد | IRIB Radio Eqtesad",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,eqtesad,اقتصاد,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radioeqtesad/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radioeqtesad/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-tilavat",
-        name: "رادیو تلاوت | IRIB Radio Tilavat",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,tilavat,تلاوت,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiotilavat/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiotilavat/playlist.m3u8"
-        ]
-      },
-      {
-        id: "radio-navahang-extra",
-        name: "رادیو نواهنگ | Radio Navahang",
-        country: "Islamic Republic Of Iran • Persian",
-        tags: "navahang,نواهنگ,persian,iran,music",
-        badge: "فارسی",
-        preferDirect: false,
-        urls: [
-          "https://stream.navahang.com/radio",
-          "https://listen.navahang.com/stream"
-        ]
-      },
-      {
-        id: "radio-hamrah-extra",
-        name: "رادیو همراه | Radio Hamrah",
-        country: "Persian • Talk & Music",
-        tags: "hamrah,همراه,persian,farsi,radio",
-        badge: "فارسی",
-        preferDirect: false,
-        urls: [
-          "https://s2.radio.co/s9e4f5c1a2/listen"
-        ]
-      },
-      {
-        id: "radio-javdan-extra",
-        name: "رادیو جاودان | Radio Javdan",
-        country: "Persian • Iranian Music",
-        tags: "javdan,جاودان,persian,farsi,iran",
-        badge: "فارسی",
-        preferDirect: false,
-        urls: [
-          "https://stream.radiojavdan.com/live"
-        ]
-      },
-      {
-        id: "persian-pop-radio",
-        name: "رادیو پاپ فارسی | Persian Pop",
-        country: "Persian • Pop Music",
-        tags: "persian,farsi,iran,pop,موسیقی پاپ",
-        badge: "فارسی",
-        preferDirect: false,
-        urls: [
-          "https://stream.zeno.fm/persianpop"
-        ]
-      },
-      {
-        id: "persian-nostalgia-radio",
-        name: "رادیو نوستالژی فارسی | Persian Nostalgia",
-        country: "Persian • Classic & Nostalgia",
-        tags: "persian,farsi,iran,nostalgia,نوستالژی,قدیمی",
-        badge: "فارسی",
-        preferDirect: false,
-        urls: [
-          "https://stream.zeno.fm/persiannostalgia"
-        ]
-      }
-    ];
-
-    const audio = document.getElementById("audioPlayer");
-    const stationsListEl = document.getElementById("stationsList");
-    const stationCountEl = document.getElementById("stationCount");
-    const searchInputEl = document.getElementById("searchInput");
-    const favFilterBtn = document.getElementById("favFilterBtn");
-    const curatedFilterBtn = document.getElementById("curatedFilterBtn");
-    const playerTitleEl = document.getElementById("playerTitle");
-    const playerStatusEl = document.getElementById("playerStatus");
-    const stopBtn = document.getElementById("stopBtn");
-    const switchServerBtn = document.getElementById("switchServerBtn");
-    const statusDotEl = document.getElementById("statusDot");
-
-    let allStations = [];
-    let favorites = JSON.parse(localStorage.getItem("radio_parsi_favs") || "[]");
-    let onlyFavorites = false;
-    let onlyPersian = true;
-    let currentStation = null;
-    let currentCandidates = [];
-    let currentCandidateIndex = 0;
-    let hlsInstance = null;
-
-    function isPersianOrIranStation(station) {
-      const text = `${station.name || ""} ${station.country || ""} ${station.tags || ""} ${station.language || ""}`.toLowerCase();
-      const hasPersianScript = /[\u0600-\u06FF]/.test(station.name || "") || /[\u0600-\u06FF]/.test(station.tags || "");
-      const hasPersianKeyword =
-        text.includes("persian") ||
-        text.includes("farsi") ||
-        text.includes("iran") ||
-        text.includes("irib") ||
-        text.includes("afghan") ||
-        text.includes("tajik");
-
-      const obviousNonPersian =
-        text.includes("armenian") ||
-        text.includes("turkiye") ||
-        text.includes("baghdad") ||
-        text.includes("iraq") ||
-        text.includes("university radio") ||
-        text.includes("community radio");
-
-      return (hasPersianScript || hasPersianKeyword) && !obviousNonPersian;
-    }
-
-    function buildStreamCandidates(station) {
-      const rawUrls = Array.isArray(station.urls) && station.urls.length > 0
-        ? station.urls
-        : [station.url_resolved || station.url].filter(Boolean);
-
-      const candidates = [];
-      for (const rawUrl of rawUrls) {
-        const cleanUrl = String(rawUrl).trim();
-        if (!cleanUrl) continue;
-        const isDomestic =
-          station.preferDirect ||
-          cleanUrl.includes("iranseda.ir") ||
-          cleanUrl.includes("irib.ir") ||
-          cleanUrl.includes(".ir/");
-
-        if (isDomestic) {
-          candidates.push(cleanUrl);
-          candidates.push(PROXY_BASE + encodeURIComponent(cleanUrl));
-        } else {
-          candidates.push(PROXY_BASE + encodeURIComponent(cleanUrl));
-          candidates.push(cleanUrl);
-        }
-      }
-      return [...new Set(candidates)];
-    }
-
-    function destroyHls() {
-      if (hlsInstance) {
-        hlsInstance.destroy();
-        hlsInstance = null;
-      }
-    }
-
-    function stopPlayback() {
-      destroyHls();
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-      currentStation = null;
-      currentCandidates = [];
-      currentCandidateIndex = 0;
-      playerTitleEl.textContent = "هیچ شبکه‌ای انتخاب نشده است";
-      playerStatusEl.textContent = "متوقف شد";
-      statusDotEl.classList.remove("error");
-      renderStations();
-    }
-
-    function tryPlayCandidate(station, candidates, index) {
-      if (!candidates || index >= candidates.length) {
-        playerStatusEl.textContent = "پخش این شبکه در دسترس نیست یا لینک آن تغییر کرده است";
-        statusDotEl.classList.add("error");
-        renderStations();
-        return;
-      }
-
-      currentStation = station;
-      currentCandidates = candidates;
-      currentCandidateIndex = index;
-
-      const targetUrl = candidates[index];
-      const serverLabel = `سرور ${index + 1} از ${candidates.length}`;
-
-      playerTitleEl.textContent = station.name;
-      playerStatusEl.textContent = `در حال اتصال... • ${serverLabel}`;
-      statusDotEl.classList.remove("error");
-      renderStations();
-
-      destroyHls();
-      audio.pause();
-
-      const isHls = targetUrl.includes(".m3u8");
-      if (isHls && window.Hls && window.Hls.isSupported()) {
-        hlsInstance = new window.Hls({
-          enableWorker: true,
-          lowLatencyMode: true
-        });
-        hlsInstance.loadSource(targetUrl);
-        hlsInstance.attachMedia(audio);
-        hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, () => {
-          audio.play().then(() => {
-            playerStatusEl.textContent = `در حال پخش زنده • ${serverLabel}`;
-            statusDotEl.classList.remove("error");
-          }).catch(() => {
-            tryPlayCandidate(station, candidates, index + 1);
-          });
-        });
-        hlsInstance.on(window.Hls.Events.ERROR, (_event, data) => {
-          if (data && data.fatal) {
-            tryPlayCandidate(station, candidates, index + 1);
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+            repositories {
+              google()
+              mavenCentral()
+              gradlePluginPortal()
+            }
           }
-        });
-      } else {
-        audio.src = targetUrl;
-        audio.play().then(() => {
-          playerStatusEl.textContent = `در حال پخش زنده • ${serverLabel}`;
-          statusDotEl.classList.remove("error");
-        }).catch(() => {
-          tryPlayCandidate(station, candidates, index + 1);
-        });
-      }
-    }
-
-    audio.onerror = () => {
-      if (!currentStation) return;
-      tryPlayCandidate(currentStation, currentCandidates, currentCandidateIndex + 1);
-    };
-
-    function toggleFavorite(id) {
-      if (favorites.includes(id)) {
-        favorites = favorites.filter((item) => item !== id);
-      } else {
-        favorites.push(id);
-      }
-      localStorage.setItem("radio_parsi_favs", JSON.stringify(favorites));
-      renderStations();
-    }
-
-    function getFilteredStations() {
-      const q = searchInputEl.value.trim().toLowerCase();
-      return allStations.filter((st) => {
-        if (onlyPersian && !isPersianOrIranStation(st)) return false;
-        if (onlyFavorites && !favorites.includes(st.id)) return false;
-        if (!q) return true;
-        const hay = `${st.name} ${st.country} ${st.tags}`.toLowerCase();
-        return hay.includes(q);
-      });
-    }
-
-    function renderStations() {
-      const list = getFilteredStations();
-      stationCountEl.textContent = `${list.length} شبکه`;
-      stationsListEl.innerHTML = "";
-
-      list.forEach((st) => {
-        const isCurrent = currentStation && currentStation.id === st.id;
-        const isFav = favorites.includes(st.id);
-        const hasError = isCurrent && statusDotEl.classList.contains("error");
-
-        const card = document.createElement("div");
-        card.className = `station-card ${isCurrent && !hasError ? "playing" : ""}`;
-
-        const topRow = document.createElement("div");
-        topRow.className = "station-top";
-
-        const badge = document.createElement("span");
-        badge.className = "station-tag";
-        badge.textContent = st.badge || "فارسی";
-
-        const title = document.createElement("h2");
-        title.className = "station-name";
-        title.textContent = st.name;
-
-        topRow.appendChild(badge);
-        topRow.appendChild(title);
-
-        const meta = document.createElement("div");
-        meta.className = "station-meta";
-        meta.textContent = `${st.country}${st.tags ? " • " + st.tags : ""}`;
-
-        const actions = document.createElement("div");
-        actions.className = "station-actions";
-
-        const favBtn = document.createElement("button");
-        favBtn.className = `fav-btn ${isFav ? "active" : ""}`;
-        favBtn.textContent = isFav ? "♥" : "♡";
-        favBtn.title = "علاقه‌مندی";
-        favBtn.onclick = () => toggleFavorite(st.id);
-
-        const playBtn = document.createElement("button");
-        playBtn.className = `play-btn ${isCurrent && !hasError ? "playing" : ""} ${hasError ? "error" : ""}`;
-        playBtn.textContent = isCurrent && !hasError ? "در حال پخش" : (hasError ? "تلاش مجدد" : "پخش");
-        playBtn.onclick = () => {
-          if (isCurrent && !audio.paused) {
-            stopPlayback();
-          } else {
-            const candidates = buildStreamCandidates(st);
-            tryPlayCandidate(st, candidates, 0);
+          dependencyResolutionManagement {
+            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+            repositories {
+              google()
+              mavenCentral()
+            }
           }
-        };
+          rootProject.name = "radio-parsi"
+          include ':app'
+          EOF
 
-        actions.appendChild(favBtn);
-        actions.appendChild(playBtn);
-
-        card.appendChild(topRow);
-        card.appendChild(meta);
-        card.appendChild(actions);
-        stationsListEl.appendChild(card);
-      });
-    }
-
-    async function loadApiStations() {
-      const endpoints = [
-        "https://de1.api.radio-browser.info/json/stations/bylanguage/persian?limit=150&hidebroken=true",
-        "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=100&hidebroken=true"
-      ];
-
-      const apiItems = [];
-      for (const ep of endpoints) {
-        try {
-          const res = await fetch(ep);
-          if (!res.ok) continue;
-          const data = await res.json();
-          if (Array.isArray(data)) {
-            data.forEach((item, idx) => {
-              const streamUrl = item.url_resolved || item.url;
-              if (!streamUrl) return;
-              apiItems.push({
-                id: item.stationuuid || `api-${idx}-${item.name}`,
-                name: (item.name || "شبکه رادیویی").trim(),
-                country: item.country || "Persian",
-                tags: item.tags || "persian",
-                language: item.language || "persian",
-                badge: "api",
-                preferDirect: false,
-                urls: [streamUrl]
-              });
-            });
+          cat << 'EOF' > build.gradle
+          plugins {
+            id 'com.android.application' version '8.2.2' apply false
           }
-        } catch (_e) {
-          // در صورت خطای شبکه، شبکه‌های منتخب بدون مشکل باقی می‌مانند
-        }
-      }
+          EOF
 
-      const seenNames = new Set(CURATED_STATIONS.map((s) => s.name.toLowerCase()));
-      const merged = [...CURATED_STATIONS];
+          cat << 'EOF' > app/build.gradle
+          plugins {
+            id 'com.android.application'
+          }
 
-      for (const item of apiItems) {
-        const key = item.name.toLowerCase();
-        if (!seenNames.has(key) && isPersianOrIranStation(item)) {
-          seenNames.add(key);
-          merged.push(item);
-        }
-      }
+          android {
+            namespace 'ir.radioparsi.app'
+            compileSdk 34
 
-      allStations = merged;
-      renderStations();
-    }
+            defaultConfig {
+              applicationId "ir.radioparsi.app"
+              minSdk 23
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
+            }
 
-    stopBtn.onclick = stopPlayback;
+            buildTypes {
+              release {
+                minifyEnabled false
+              }
+            }
 
-    switchServerBtn.onclick = () => {
-      if (!currentStation || currentCandidates.length === 0) return;
-      const nextIdx = (currentCandidateIndex + 1) % currentCandidates.length;
-      tryPlayCandidate(currentStation, currentCandidates, nextIdx);
-    };
+            compileOptions {
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+            }
+          }
+          EOF
 
-    searchInputEl.oninput = renderStations;
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET" />
+            <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    favFilterBtn.onclick = () => {
-      onlyFavorites = !onlyFavorites;
-      favFilterBtn.classList.toggle("active", onlyFavorites);
-      renderStations();
-    };
+            <application
+              android:label="رادیو پارسی"
+              android:usesCleartextTraffic="true"
+              android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <activity
+                android:name=".MainActivity"
+                android:exported="true"
+                android:configChanges="orientation|screenSize|keyboardHidden">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
 
-    curatedFilterBtn.onclick = () => {
-      onlyPersian = !onlyPersian;
-      curatedFilterBtn.classList.toggle("active", onlyPersian);
-      renderStations();
-    };
+          cat << 'EOF' > app/src/main/java/ir/radioparsi/app/MainActivity.java
+          package ir.radioparsi.app;
 
-    allStations = [...CURATED_STATIONS];
-    renderStations();
-    loadApiStations();
-  </script>
-</body>
-</html>
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+            private WebView webView;
+
+            @Override
+            protected void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              webView = new WebView(this);
+              setContentView(webView);
+
+              WebSettings settings = webView.getSettings();
+              settings.setJavaScriptEnabled(true);
+              settings.setDomStorageEnabled(true);
+              settings.setMediaPlaybackRequiresUserGesture(false);
+              settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+
+              webView.setWebViewClient(new WebViewClient());
+              webView.loadUrl("file:///android_asset/index.html");
+            }
+
+            @Override
+            public void onBackPressed() {
+              if (webView != null && webView.canGoBack()) {
+                webView.goBack();
+              } else {
+                super.onBackPressed();
+              }
+            }
+          }
+          EOF
+
+          gradle wrapper --gradle-version 8.5
+
+      - name: Assemble Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RadioParsi-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
