@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>رادیو پارسی — پخش زنده شبکه‌های فارسی‌زبان</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: rgba(17, 24, 39, 0.85);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent2: #3b82f6;
+    }
+    * { box-sizing: border-box; font-family: 'Vazirmatn', sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #132238, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 130px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 18px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px 20px;
+      backdrop-filter: blur(14px);
+    }
+    .brand h1 { margin: 0; font-size: 1.35rem; font-weight: 800; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, input, select {
+      font-family: inherit; border-radius: 12px; border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.8); color: var(--text); padding: 9px 14px; font-size: 0.88rem;
+    }
+    button { cursor: pointer; font-weight: 600; transition: 0.2s; }
+    button:hover { border-color: var(--accent); transform: translateY(-1px); }
+    button.primary { background: linear-gradient(135deg, var(--accent), #059669); border: none; color: #fff; }
+    button.blue { background: linear-gradient(135deg, var(--accent2), #2563eb); border: none; color: #fff; }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; align-items: center; justify-content: space-between;
+    }
+    .search-box { flex: 1; min-width: 220px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tab.active { background: var(--accent); color: #04130d; border-color: var(--accent); font-weight: 700; }
+
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;
+    }
+    .station-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+    }
+    .station-card.playing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .badge {
+      display: inline-block; font-size: 0.75rem; padding: 3px 9px; border-radius: 999px;
+      background: rgba(59, 130, 246, 0.18); color: #93c5fd; margin-left: 6px;
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .station-title { font-size: 1rem; font-weight: 700; margin: 6px 0 4px; }
+    .station-desc { font-size: 0.82rem; color: var(--muted); margin: 0; }
+    .card-actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+
+    .player-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      background: rgba(10, 15, 28, 0.96); border-top: 1px solid var(--border);
+      backdrop-filter: blur(16px); padding: 12px 18px;
+    }
+    .player-inner {
+      max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .status-line { font-size: 0.82rem; color: var(--muted); }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none;
+      align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 18px;
+      padding: 20px; width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>رادیو پارسی</h1>
+        <p id="envInfo">پخش زنده شبکه‌های رادیویی سراسری، استانی، بین‌المللی و اینترنتی</p>
+      </div>
+      <div class="controls">
+        <button onclick="openProxyModal()">تنظیمات پراکسی</button>
+        <button onclick="openAddModal()">+ افزودن شبکه</button>
+        <button class="blue" onclick="fetchRadioBrowser()">بروزرسانی API</button>
+        <select id="sleepTimer" onchange="setSleepTimer(this.value)">
+          <option value="0">تایمر خواب: خاموش</option>
+          <option value="15">۱۵ دقیقه</option>
+          <option value="30">۳۰ دقیقه</option>
+          <option value="60">۶۰ دقیقه</option>
+        </select>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <input id="searchInput" class="search-box" type="text" placeholder="جستجوی نام شبکه، استان یا سبک..." oninput="renderStations()" />
+      <div class="status-line" id="apiStatus">در حال آماده‌سازی شبکه‌ها...</div>
+    </div>
+
+    <div class="tabs" id="tabsBar">
+      <button class="tab active" data-cat="all" onclick="selectCategory('all', this)">همه شبکه‌ها</button>
+      <button class="tab" data-cat="national" onclick="selectCategory('national', this)">سراسری ایران</button>
+      <button class="tab" data-cat="provincial" onclick="selectCategory('provincial', this)">استانی</button>
+      <button class="tab" data-cat="international" onclick="selectCategory('international', this)">بین‌المللی</button>
+      <button class="tab" data-cat="music" onclick="selectCategory('music', this)">موسیقی و اینترنتی</button>
+      <button class="tab" data-cat="api" onclick="selectCategory('api', this)">زنده از API</button>
+      <button class="tab" data-cat="fav" onclick="selectCategory('fav', this)">علاقه‌مندی‌ها</button>
+    </div>
+
+    <div class="grid" id="stationsGrid"></div>
+  </div>
+
+  <div class="player-bar">
+    <div class="player-inner">
+      <div>
+        <div id="nowPlayingTitle" style="font-weight:700;">هیچ شبکه‌ای انتخاب نشده است</div>
+        <div id="nowPlayingSub" class="status-line">برای شروع پخش روی یک شبکه بزنید</div>
+      </div>
+      <div class="controls">
+        <button onclick="switchServer()">تغییر سرور</button>
+        <button class="primary" id="playPauseBtn" onclick="togglePlay()">پخش</button>
+        <input type="range" min="0" max="1" step="0.05" value="0.9" oninput="audio.volume = this.value" title="صدا" />
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="proxyModal">
+    <div class="modal">
+      <h3 style="margin:0;">تنظیمات پراکسی Cloudflare</h3>
+      <p class="status-line" style="margin:0;">آدرس Worker شما برای پخش استریم‌های HTTP در نسخه وب:</p>
+      <input id="proxyInput" type="text" placeholder="https://.../..." />
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button onclick="closeProxyModal()">بستن</button>
+        <button class="primary" onclick="saveProxy()">ذخیره</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="addModal">
+    <div class="modal">
+      <h3 style="margin:0;">افزودن شبکه دلخواه</h3>
+      <input id="customName" type="text" placeholder="نام شبکه" />
+      <input id="customUrl" type="text" placeholder="لینک استریم (MP3 / AAC / M3U8)" />
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button onclick="closeAddModal()">انصراف</button>
+        <button class="primary" onclick="addCustomStation()">افزودن</button>
+      </div>
+    </div>
+  </div>
+
+  <audio id="audioPlayer" preload="none"></audio>
+
+  <script>
+    const DEFAULT_PROXY = "https://solitary-paper-0b54.nova-d993f2.workers.dev/";
+    const isLocalOrApp = location.protocol === "file:" || navigator.userAgent.includes("wv");
+
+    let proxyUrl = localStorage.getItem("radio_parsi_proxy") || DEFAULT_PROXY;
+    let favorites = JSON.parse(localStorage.getItem("radio_parsi_favs") || "[]");
+    let customStations = JSON.parse(localStorage.getItem("radio_parsi_custom") || "[]");
+    let apiStations = [];
+    let currentCategory = "all";
+    let currentStation = null;
+    let currentServerIdx = 0;
+    let sleepTimeout = null;
+
+    const audio = document.getElementById("audioPlayer");
+
+    const baseStations = [
+      { id: "iran", name: "رادیو ایران", cat: "national", desc: "شبکه مادر؛ اخبار، فرهنگ و جامعه", urls: ["http://s0.cdn1.iranseda.ir/live/radio-iran/playlist.m3u8", "http://live.iranseda.ir:80/radio-iran"] },
+      { id: "javan", name: "رادیو جوان", cat: "national", desc: "برنامه‌های جوانی و موسیقی", urls: ["http://s0.cdn1.iranseda.ir/live/radio-javan/playlist.m3u8", "http://live.iranseda.ir:80/radio-javan"] },
+      { id: "payam", name: "رادیو پیام", cat: "national", desc: "اطلاع‌رسانی، پیام‌های کوتاه و موسیقی", urls: ["http://s0.cdn1.iranseda.ir/live/radio-payam/playlist.m3u8", "http://live.iranseda.ir:80/radio-payam"] },
+      { id: "varzesh", name: "رادیو ورزش", cat: "national", desc: "گزارش زنده و اخبار ورزشی", urls: ["http://s0.cdn1.iranseda.ir/live/radio-varzesh/playlist.m3u8"] },
+      { id: "ava", name: "رادیو آوا", cat: "national", desc: "موسیقی ایرانی و سنتی", urls: ["http://s0.cdn1.iranseda.ir/live/radio-ava/playlist.m3u8"] },
+      { id: "farhang", name: "رادیو فرهنگ", cat: "national", desc: "ادبیات، هنر و فرهنگ", urls: ["http://s0.cdn1.iranseda.ir/live/radio-farhang/playlist.m3u8"] },
+      { id: "eghtesad", name: "رادیو اقتصاد", cat: "national", desc: "بازار، بورس و اقتصاد", urls: ["http://s0.cdn1.iranseda.ir/live/radio-eghtesad/playlist.m3u8"] },
+      { id: "salamat", name: "رادیو سلامت", cat: "national", desc: "پزشکی و سلامت خانواده", urls: ["http://s0.cdn1.iranseda.ir/live/radio-salamat/playlist.m3u8"] },
+      { id: "quran", name: "رادیو قرآن", cat: "national", desc: "تلاوت و معارف قرآنی", urls: ["http://s0.cdn1.iranseda.ir/live/radio-quran/playlist.m3u8"] },
+      { id: "maaref", name: "رادیو معارف", cat: "national", desc: "اندیشه دینی و اخلاق", urls: ["http://s0.cdn1.iranseda.ir/live/radio-maaref/playlist.m3u8"] },
+      { id: "namayesh", name: "رادیو نمایش", cat: "national", desc: "نمایش‌های رادیویی و طنز", urls: ["http://s0.cdn1.iranseda.ir/live/radio-namayesh/playlist.m3u8"] },
+      { id: "saba", name: "رادیو صبا", cat: "national", desc: "سرگرمی، طنز و خانواده", urls: ["http://s0.cdn1.iranseda.ir/live/radio-saba/playlist.m3u8"] },
+      { id: "goftego", name: "رادیو گفتگو", cat: "national", desc: "میزگرد و تحلیل‌های تخصصی", urls: ["http://s0.cdn1.iranseda.ir/live/radio-goftego/playlist.m3u8"] },
+      { id: "tehran", name: "رادیو تهران", cat: "national", desc: "برنامه‌های شهری پایتخت", urls: ["http://s0.cdn1.iranseda.ir/live/radio-tehran/playlist.m3u8"] },
+      { id: "telavat", name: "رادیو تلاوت", cat: "national", desc: "پخش مداوم تلاوت قرآن", urls: ["http://s0.cdn1.iranseda.ir/live/radio-telavat/playlist.m3u8"] },
+      { id: "tartil", name: "رادیو ترتیل", cat: "national", desc: "ترتیل ترتیبی قرآن کریم", urls: ["http://s0.cdn1.iranseda.ir/live/radio-tartil/playlist.m3u8"] },
+      { id: "ziarat", name: "رادیو زیارت", cat: "national", desc: "ویژه زائران و اماکن متبرکه", urls: ["http://s0.cdn1.iranseda.ir/live/radio-ziarat/playlist.m3u8"] },
+      { id: "moghavemat", name: "رادیو مقاومت", cat: "national", desc: "فرهنگ پایداری و ایثار", urls: ["http://s0.cdn1.iranseda.ir/live/radio-moghavemat/playlist.m3u8"] },
+
+      { id: "fars", name: "رادیو فارس", cat: "provincial", desc: "استان فارس و شیراز", urls: ["http://s0.cdn1.iranseda.ir/live/radio-fars/playlist.m3u8"] },
+      { id: "khorasan", name: "رادیو خراسان رضوی", cat: "provincial", desc: "مشهد و خراسان رضوی", urls: ["http://s0.cdn1.iranseda.ir/live/radio-khorasanrazavi/playlist.m3u8"] },
+      { id: "esfahan", name: "رادیو اصفهان", cat: "provincial", desc: "استان اصفهان", urls: ["http://s0.cdn1.iranseda.ir/live/radio-esfahan/playlist.m3u8"] },
+      { id: "azarbaijan-e", name: "رادیو آذربایجان شرقی", cat: "provincial", desc: "تبریز و آذربایجان شرقی", urls: ["http://s0.cdn1.iranseda.ir/live/radio-azarbaijansharghi/playlist.m3u8"] },
+      { id: "khuzestan", name: "رادیو خوزستان", cat: "provincial", desc: "اهواز و خوزستان", urls: ["http://s0.cdn1.iranseda.ir/live/radio-khuzestan/playlist.m3u8"] },
+      { id: "gilan", name: "رادیو گیلان", cat: "provincial", desc: "رشت و گیلان", urls: ["http://s0.cdn1.iranseda.ir/live/radio-gilan/playlist.m3u8"] },
+      { id: "mazandaran", name: "رادیو مازندران", cat: "provincial", desc: "ساری و مازندران", urls: ["http://s0.cdn1.iranseda.ir/live/radio-mazandaran/playlist.m3u8"] },
+      { id: "kerman", name: "رادیو کرمان", cat: "provincial", desc: "استان کرمان", urls: ["http://s0.cdn1.iranseda.ir/live/radio-kerman/playlist.m3u8"] },
+
+      { id: "dw-fa", name: "دویچه وله فارسی (DW)", cat: "international", desc: "اخبار و گزارش‌های بین‌المللی", urls: ["https://dw.streamguys1.com/wdr/dw11/mp3"] },
+      { id: "rfi-fa", name: "رادیو فرانسه فارسی (RFI)", cat: "international", desc: "بخش فارسی رادیو فرانسه", urls: ["https://rfipersan.ice.infomaniak.ch/rfipersan-64.mp3"] },
+      { id: "farda", name: "رادیو فردا", cat: "international", desc: "اخبار، موسیقی و گفت‌وگو", urls: ["https://stream.radiofarda.com/live/farda.mp3"] },
+      { id: "zamane", name: "رادیو زمانه", cat: "international", desc: "فرهنگ، جامعه و گزارش", urls: ["https://radiozamaneh.com/live"] },
+
+      { id: "navahang", name: "رادیو نواهنگ", cat: "music", desc: "موسیقی پاپ و خاطره‌انگیز ایرانی", urls: ["https://listen.radionavahang.com/stream"] },
+      { id: "mojdeh", name: "رادیو مژده", cat: "music", desc: "موسیقی، آرامش و برنامه‌های گفتگو", urls: ["https://stream.radiomojdeh.com/live"] }
+    ];
+
+    function buildStreamUrl(rawUrl) {
+      if (isLocalOrApp || rawUrl.startsWith("https://")) {
+        return rawUrl;
+      }
+      const cleanProxy = proxyUrl.endsWith("/") ? proxyUrl : proxyUrl + "/";
+      return `${cleanProxy}?url=${encodeURIComponent(rawUrl)}`;
+    }
+
+    function getAllStations() {
+      return [...baseStations, ...customStations, ...apiStations];
+    }
+
+    function selectCategory(cat, btn) {
+      currentCategory = cat;
+      document.querySelectorAll(".tab").forEach(el => el.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      renderStations();
+    }
+
+    function renderStations() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const grid = document.getElementById("stationsGrid");
+      const list = getAllStations().filter(st => {
+        const matchCat =
+          currentCategory === "all" ||
+          (currentCategory === "fav" && favorites.includes(st.id)) ||
+          st.cat === currentCategory;
+        const matchQ = !q || st.name.toLowerCase().includes(q) || (st.desc || "").toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      grid.innerHTML = list.map(st => {
+        const isPlaying = currentStation && currentStation.id === st.id && !audio.paused;
+        const isFav = favorites.includes(st.id);
+        return `
+          <div class="station-card ${isPlaying ? "playing" : ""}">
+            <div>
+              <span class="badge ${st.urls[0].startsWith("https") ? "ok" : ""}">${st.cat}</span>
+              <div class="station-title">${st.name}</div>
+              <p class="station-desc">${st.desc || "پخش زنده رادیویی"}</p>
+            </div>
+            <div class="card-actions">
+              <button class="primary" onclick="playStation('${st.id}', 0)">${isPlaying ? "در حال پخش" : "پخش"}</button>
+              <button onclick="toggleFav('${st.id}')">${isFav ? "♥" : "♡"}</button>
+            </div>
+          </div>
+        `;
+      }).join("") || "<p class='status-line'>شبکه‌ای با این مشخصات پیدا نشد.</p>";
+    }
+
+    function playStation(id, serverIdx = 0) {
+      const st = getAllStations().find(x => x.id === id);
+      if (!st) return;
+      currentStation = st;
+      currentServerIdx = serverIdx % st.urls.length;
+      const rawUrl = st.urls[currentServerIdx];
+      const finalUrl = buildStreamUrl(rawUrl);
+
+      audio.src = finalUrl;
+      audio.play().then(() => {
+        updatePlayerUI("در حال پخش زنده");
+        updateMediaSession(st);
+        renderStations();
+      }).catch(() => {
+        if (currentServerIdx + 1 < st.urls.length) {
+          playStation(st.id, currentServerIdx + 1);
+        } else {
+          updatePlayerUI("خطا در اتصال به استریم — سرور دیگر یا VPN را بررسی کنید");
+        }
+      });
+    }
+
+    function switchServer() {
+      if (!currentStation) return;
+      playStation(currentStation.id, currentServerIdx + 1);
+    }
+
+    function togglePlay() {
+      if (!currentStation) {
+        const first = getAllStations()[0];
+        if (first) playStation(first.id, 0);
+        return;
+      }
+      if (audio.paused) {
+        audio.play().then(() => updatePlayerUI("در حال پخش زنده"));
+      } else {
+        audio.pause();
+        updatePlayerUI("متوقف شده");
+        renderStations();
+      }
+    }
+
+    function updatePlayerUI(stateText) {
+      document.getElementById("nowPlayingTitle").textContent = currentStation ? currentStation.name : "هیچ شبکه‌ای انتخاب نشده است";
+      document.getElementById("nowPlayingSub").textContent = currentStation
+        ? `${stateText} • سرور ${currentServerIdx + 1} از ${currentStation.urls.length}`
+        : "برای شروع پخش روی یک شبکه بزنید";
+      document.getElementById("playPauseBtn").textContent = audio.paused ? "پخش" : "توقف";
+    }
+
+    function updateMediaSession(st) {
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: st.name,
+          artist: "رادیو پارسی",
+          album: st.desc || "پخش زنده"
+        });
+        navigator.mediaSession.setActionHandler("play", () => audio.play());
+        navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+      }
+    }
+
+    function toggleFav(id) {
+      if (favorites.includes(id)) {
+        favorites = favorites.filter(x => x !== id);
+      } else {
+        favorites.push(id);
+      }
+      localStorage.setItem("radio_parsi_favs", JSON.stringify(favorites));
+      renderStations();
+    }
+
+    function openProxyModal() {
+      document.getElementById("proxyInput").value = proxyUrl;
+      document.getElementById("proxyModal").classList.add("open");
+    }
+    function closeProxyModal() {
+      document.getElementById("proxyModal").classList.remove("open");
+    }
+    function saveProxy() {
+      proxyUrl = document.getElementById("proxyInput").value.trim() || DEFAULT_PROXY;
+      localStorage.setItem("radio_parsi_proxy", proxyUrl);
+      closeProxyModal();
+      alert("آدرس پراکسی ذخیره شد.");
+    }
+
+    function openAddModal() {
+      document.getElementById("addModal").classList.add("open");
+    }
+    function closeAddModal() {
+      document.getElementById("addModal").classList.remove("open");
+    }
+    function addCustomStation() {
+      const name = document.getElementById("customName").value.trim();
+      const url = document.getElementById("customUrl").value.trim();
+      if (!name || !url) return;
+      customStations.unshift({
+        id: "custom_" + Date.now(),
+        name,
+        cat: "music",
+        desc: "شبکه افزوده‌شده توسط کاربر",
+        urls: [url]
+      });
+      localStorage.setItem("radio_parsi_custom", JSON.stringify(customStations));
+      document.getElementById("customName").value = "";
+      document.getElementById("customUrl").value = "";
+      closeAddModal();
+      renderStations();
+    }
+
+    function setSleepTimer(minutes) {
+      if (sleepTimeout) clearTimeout(sleepTimeout);
+      const mins = parseInt(minutes, 10);
+      if (!mins) return;
+      sleepTimeout = setTimeout(() => {
+        audio.pause();
+        updatePlayerUI("توقف خودکار با تایمر خواب");
+        renderStations();
+      }, mins * 60 * 1000);
+    }
+
+    async function fetchRadioBrowser() {
+      const statusEl = document.getElementById("apiStatus");
+      statusEl.textContent = "در حال دریافت ایستگاه‌های فارسی از Radio-Browser...";
+      const endpoints = [
+        "https://de1.api.radio-browser.info/json/stations/bylanguage/persian?limit=60&hidebroken=true",
+        "https://nl1.api.radio-browser.info/json/stations/bylanguage/persian?limit=60&hidebroken=true"
+      ];
+      for (const ep of endpoints) {
+        try {
+          const res = await fetch(ep);
+          if (!res.ok) continue;
+          const data = await res.json();
+          apiStations = data
+            .filter(item => item.url_resolved)
+            .map((item, idx) => ({
+              id: "api_" + (item.stationuuid || idx),
+              name: item.name,
+              cat: "api",
+              desc: [item.country, item.tags].filter(Boolean).join(" • ") || "استریم زنده API",
+              urls: [item.url_resolved]
+            }));
+          statusEl.textContent = `${apiStations.length} ایستگاه زنده از Radio-Browser دریافت شد.`;
+          renderStations();
+          return;
+        } catch (e) {}
+      }
+      statusEl.textContent = "اتصال به API برقرار نشد (لیست داخلی فعال است).";
+    }
+
+    document.getElementById("envInfo").textContent = isLocalOrApp
+      ? "حالت مستقیم اندروید / محلی فعال است (پخش مستقیم بدون واسطه)"
+      : "حالت وب HTTPS با پراکسی Cloudflare فعال است";
+
+    renderStations();
+    fetchRadioBrowser();
+  </script>
+</body>
+</html>
