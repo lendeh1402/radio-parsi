@@ -419,76 +419,6 @@
           "https://s1.cdn.iranseda.ir/live/radiomaaref/playlist.m3u8",
           "http://s1.cdn.iranseda.ir/live/radiomaaref/playlist.m3u8"
         ]
-      },
-      {
-        id: "irib-namayesh",
-        name: "رادیو نمایش | IRIB Radio Namayesh",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,namayesh,نمایش,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radionamayesh/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radionamayesh/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-salamat",
-        name: "رادیو سلامت | IRIB Radio Salamat",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,salamat,سلامت,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiosalamat/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiosalamat/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-goftego",
-        name: "رادیو گفتگو | IRIB Radio Goftego",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,goftego,گفتگو,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radiogoftego/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiogoftego/playlist.m3u8"
-        ]
-      },
-      {
-        id: "irib-eqtesad",
-        name: "رادیو اقتصاد | IRIB Radio Eqtesad",
-        country: "Islamic Republic Of Iran",
-        tags: "iran,irib,eqtesad,اقتصاد,persian",
-        badge: "داخلی",
-        preferDirect: true,
-        urls: [
-          "https://s1.cdn.iranseda.ir/live/radioeqtesad/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radioeqtesad/playlist.m3u8"
-        ]
-      },
-      {
-        id: "persian-pop",
-        name: "رادیو پاپ فارسی | Persian Pop",
-        country: "Persian • Music",
-        tags: "persian,farsi,iran,pop,موسیقی پاپ",
-        badge: "فارسی",
-        preferDirect: false,
-        urls: [
-          "https://stream.zeno.fm/persianpop"
-        ]
-      },
-      {
-        id: "persian-nostalgia",
-        name: "رادیو نوستالژی فارسی | Persian Nostalgia",
-        country: "Persian • Classic & Nostalgia",
-        tags: "persian,farsi,iran,nostalgia,نوستالژی",
-        badge: "فارسی",
-        preferDirect: false,
-        urls: [
-          "https://stream.zeno.fm/persiannostalgia"
-        ]
       }
     ];
 
@@ -511,6 +441,7 @@
     let currentCandidates = [];
     let currentCandidateIndex = 0;
     let hlsInstance = null;
+    let playTimer = null;
 
     function isPersianStation(station) {
       const text = `${station.name || ""} ${station.country || ""} ${station.tags || ""} ${station.language || ""}`.toLowerCase();
@@ -560,6 +491,10 @@
     }
 
     function destroyHls() {
+      if (playTimer) {
+        clearTimeout(playTimer);
+        playTimer = null;
+      }
       if (hlsInstance) {
         hlsInstance.destroy();
         hlsInstance = null;
@@ -580,9 +515,21 @@
       renderStations();
     }
 
+    function playDirectAudio(url, station, candidates, index, serverLabel) {
+      audio.src = url;
+      audio.play().then(() => {
+        if (playTimer) clearTimeout(playTimer);
+        playerStatusEl.textContent = `در حال پخش زنده • ${serverLabel}`;
+        statusDotEl.classList.remove("error");
+      }).catch(() => {
+        tryPlayCandidate(station, candidates, index + 1);
+      });
+    }
+
     function tryPlayCandidate(station, candidates, index) {
       if (!candidates || index >= candidates.length) {
-        playerStatusEl.textContent = "پخش این شبکه در این لحظه در دسترس نیست؛ شبکه دیگری را امتحان کنید";
+        destroyHls();
+        playerStatusEl.textContent = "این شبکه در این لحظه پاسخ نداد (VPN یا سرور را بررسی کنید)";
         statusDotEl.classList.add("error");
         renderStations();
         return;
@@ -603,35 +550,39 @@
       destroyHls();
       audio.pause();
 
+      playTimer = setTimeout(() => {
+        if (currentStation && currentStation.id === station.id && audio.paused) {
+          tryPlayCandidate(station, candidates, index + 1);
+        }
+      }, 7000);
+
       const isHls = targetUrl.includes(".m3u8");
       if (isHls && window.Hls && window.Hls.isSupported()) {
         hlsInstance = new window.Hls({
           enableWorker: true,
-          lowLatencyMode: true
+          lowLatencyMode: false,
+          manifestLoadingTimeOut: 6000,
+          levelLoadingTimeOut: 6000
         });
         hlsInstance.loadSource(targetUrl);
         hlsInstance.attachMedia(audio);
         hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, () => {
           audio.play().then(() => {
+            if (playTimer) clearTimeout(playTimer);
             playerStatusEl.textContent = `در حال پخش زنده • ${serverLabel}`;
             statusDotEl.classList.remove("error");
           }).catch(() => {
-            tryPlayCandidate(station, candidates, index + 1);
+            playDirectAudio(targetUrl, station, candidates, index, serverLabel);
           });
         });
         hlsInstance.on(window.Hls.Events.ERROR, (_event, data) => {
           if (data && data.fatal) {
-            tryPlayCandidate(station, candidates, index + 1);
+            destroyHls();
+            playDirectAudio(targetUrl, station, candidates, index, serverLabel);
           }
         });
       } else {
-        audio.src = targetUrl;
-        audio.play().then(() => {
-          playerStatusEl.textContent = `در حال پخش زنده • ${serverLabel}`;
-          statusDotEl.classList.remove("error");
-        }).catch(() => {
-          tryPlayCandidate(station, candidates, index + 1);
-        });
+        playDirectAudio(targetUrl, station, candidates, index, serverLabel);
       }
     }
 
@@ -722,7 +673,7 @@
     }
 
     async function loadApiStations() {
-      stationCountEl.textContent = "در حال دریافت...";
+      stationCountEl.textContent = "در حال بارگذاری...";
       const endpoints = [
         "https://de1.api.radio-browser.info/json/stations/bylanguage/persian?limit=200&hidebroken=true",
         "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=150&hidebroken=true"
