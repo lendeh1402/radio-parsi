@@ -7,13 +7,15 @@
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
     :root {
-      --bg: #0b0f14;
-      --card: #131a22;
-      --card-active: #10241c;
-      --border: #233040;
+      --bg: #080c12;
+      --surface: #111824;
+      --surface-2: #172130;
+      --card-active: #0d241c;
+      --border: #223247;
       --accent: #10b981;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
+      --accent-2: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
       --danger: #ef4444;
     }
 
@@ -24,17 +26,23 @@
 
     body {
       margin: 0;
-      padding: 16px 16px 128px 16px;
-      background: var(--bg);
+      padding: 16px 16px 148px 16px;
+      background: radial-gradient(circle at top, #101b2d 0%, var(--bg) 55%);
       color: var(--text);
       font-family: Tahoma, Vazirmatn, sans-serif;
+      min-height: 100vh;
     }
 
     .header {
+      background: rgba(17, 24, 36, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
       margin-bottom: 14px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
     }
 
     .title-row {
@@ -48,15 +56,17 @@
       margin: 0;
       font-size: 20px;
       font-weight: 700;
+      letter-spacing: -0.2px;
     }
 
     .badge-count {
-      background: #18222f;
-      border: 1px solid var(--border);
-      color: var(--accent);
-      padding: 4px 10px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      padding: 4px 12px;
       border-radius: 999px;
       font-size: 12px;
+      font-weight: 700;
     }
 
     .controls-bar {
@@ -68,10 +78,10 @@
     .search-input {
       flex: 1;
       min-width: 180px;
-      background: var(--card);
+      background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 10px 12px;
       font-size: 14px;
       outline: none;
@@ -82,10 +92,10 @@
     }
 
     .filter-btn {
-      background: var(--card);
+      background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 10px 13px;
       font-size: 13px;
       cursor: pointer;
@@ -93,7 +103,7 @@
 
     .filter-btn.active {
       background: var(--accent);
-      color: #062016;
+      color: #052016;
       border-color: var(--accent);
       font-weight: 700;
     }
@@ -105,17 +115,18 @@
     }
 
     .station-card {
-      background: var(--card);
+      background: linear-gradient(180deg, rgba(20, 29, 44, 0.96) 0%, rgba(15, 22, 34, 0.96) 100%);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
     }
 
     .station-card.playing {
-      background: var(--card-active);
+      background: linear-gradient(180deg, #112a22 0%, var(--card-active) 100%);
       border-color: var(--accent);
     }
 
@@ -128,15 +139,17 @@
 
     .station-tag {
       font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 8px;
-      background: #1b2838;
-      color: #93c5fd;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #7dd3fc;
     }
 
     .station-name {
       margin: 0;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       text-align: left;
       direction: ltr;
@@ -156,38 +169,40 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      padding-top: 2px;
     }
 
     .fav-btn {
       width: 42px;
       height: 38px;
-      border-radius: 10px;
+      border-radius: 11px;
       border: 1px solid var(--border);
-      background: #17202b;
+      background: var(--surface-2);
       color: var(--text);
       font-size: 18px;
       cursor: pointer;
     }
 
     .fav-btn.active {
-      color: #f43f5e;
-      border-color: #f43f5e;
+      color: #fb7185;
+      border-color: #fb7185;
+      background: rgba(251, 113, 133, 0.12);
     }
 
     .play-btn {
       background: var(--accent);
-      color: #062016;
+      color: #052016;
       border: none;
-      border-radius: 10px;
+      border-radius: 11px;
       padding: 9px 18px;
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
-      min-width: 110px;
+      min-width: 112px;
     }
 
     .play-btn.playing {
-      background: #10b981;
+      background: #34d399;
       color: #041b12;
     }
 
@@ -201,13 +216,14 @@
       bottom: 0;
       left: 0;
       right: 0;
-      background: #111720;
+      background: rgba(13, 19, 29, 0.97);
       border-top: 1px solid var(--border);
       padding: 12px 16px;
       display: flex;
       flex-direction: column;
       gap: 8px;
       z-index: 99;
+      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
     }
 
     .player-title {
@@ -225,7 +241,8 @@
     .player-controls {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .stop-btn {
@@ -233,19 +250,30 @@
       color: #052016;
       border: none;
       border-radius: 10px;
-      padding: 8px 16px;
+      padding: 8px 14px;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
     }
 
     .server-btn {
-      background: #1b2430;
+      background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 8px 14px;
-      font-size: 13px;
+      padding: 8px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .download-btn {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
       cursor: pointer;
     }
 
@@ -255,7 +283,7 @@
       border-radius: 50%;
       background: var(--accent);
       display: inline-block;
-      margin-left: auto;
+      margin-right: auto;
     }
 
     .status-dot.error {
@@ -289,6 +317,7 @@
     <div class="player-controls">
       <button id="stopBtn" class="stop-btn">توقف</button>
       <button id="switchServerBtn" class="server-btn">تغییر سرور</button>
+      <button id="downloadBtn" class="download-btn">دانلود استریم</button>
       <span id="statusDot" class="status-dot"></span>
     </div>
   </div>
@@ -308,7 +337,129 @@
         preferDirect: false,
         urls: [
           "https://stream.zeno.fm/persiannostalgia",
-          "https://stream.zeno.fm/persianpop"
+          "https://stream.zeno.fm/persianpop",
+          "http://213.73.255.244:10700"
+        ]
+      },
+      {
+        id: "intl-radio-hamrah",
+        name: "رادیو همراه | Radio Hamrah",
+        country: "USA • Persian",
+        tags: "hamrah,همراه,persian,farsi,radio",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://stream.radiohamrah.com/RadioHamrahAAC"
+        ]
+      },
+      {
+        id: "intl-kirn-670",
+        name: "KIRN 670 AM Persian",
+        country: "USA • Los Angeles Persian",
+        tags: "kirn,670,persian,iran,los angeles",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://208.43.166.220:9000"
+        ]
+      },
+      {
+        id: "intl-gramophone",
+        name: "رادیو گرامافون | Radio Gramophone",
+        country: "International • Persian",
+        tags: "gramophone,گرامافون,persian,nostalgia,music",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://majestic.wavestreamer.com:2285/Live"
+        ]
+      },
+      {
+        id: "intl-radio-shoma",
+        name: "رادیو شما | Radio Shoma",
+        country: "International • Persian",
+        tags: "shoma,شما,persian,iran,music",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://5303.live.streamtheworld.com/RADIO_SHOMA_SC"
+        ]
+      },
+      {
+        id: "intl-iranian-london",
+        name: "رادیو ایرانیان لندن | Iranian London",
+        country: "UK • London Persian",
+        tags: "london,لندن,persian,iranian,radio",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://ghost.wavestreamer.com:7716/stream/1/"
+        ]
+      },
+      {
+        id: "intl-radio-sonnati",
+        name: "رادیو سنتی | Radio Sonnati",
+        country: "International • Persian Traditional",
+        tags: "sonnati,سنتی,persian,traditional,iran",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://213.73.255.244:10700"
+        ]
+      },
+      {
+        id: "intl-radio-donya",
+        name: "رادیو دونیا | Radio Donya",
+        country: "International • Persian",
+        tags: "donya,دونیا,persian,iran,music",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://gig.casthost.net:8002/stream"
+        ]
+      },
+      {
+        id: "intl-rangarang-1",
+        name: "رادیو رنگارنگ ۱ | Rangarang 1",
+        country: "USA • Persian",
+        tags: "rangarang,رنگارنگ,persian,iran",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://audio.rangarang.us:8000/stream/4/"
+        ]
+      },
+      {
+        id: "intl-radio-pouya",
+        name: "رادیو پویا | Radio Pouya",
+        country: "International • Persian",
+        tags: "pouya,پویا,persian,iran",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://209.73.138.42:2877/Live"
+        ]
+      },
+      {
+        id: "intl-radio-faaz",
+        name: "رادیو فاز | Radio Faaz",
+        country: "International • Persian",
+        tags: "faaz,فاز,persian,iran,music",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://www.radiofaaz.com:8000/radiofaaz"
+        ]
+      },
+      {
+        id: "intl-radio-hamsafar",
+        name: "رادیو همسفر | Radio Hamsafar",
+        country: "International • Persian",
+        tags: "hamsafar,همسفر,persian,iran",
+        badge: "خارجی",
+        preferDirect: false,
+        urls: [
+          "http://94.254.1.16:8000"
         ]
       },
       {
@@ -440,6 +591,7 @@
     const playerStatusEl = document.getElementById("playerStatus");
     const stopBtn = document.getElementById("stopBtn");
     const switchServerBtn = document.getElementById("switchServerBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
     const statusDotEl = document.getElementById("statusDot");
 
     let allStations = [...CURATED_STATIONS];
@@ -701,8 +853,7 @@
       stationCountEl.textContent = "در حال بارگذاری...";
       const endpoints = [
         "https://de1.api.radio-browser.info/json/stations/bylanguage/persian?limit=200&hidebroken=true",
-        "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=150&hidebroken=true",
-        "https://de1.api.radio-browser.info/json/stations/byname/golha?hidebroken=true"
+        "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=150&hidebroken=true"
       ];
 
       const fetched = [];
@@ -751,6 +902,25 @@
       if (!currentStation || currentCandidates.length === 0) return;
       const nextIdx = (currentCandidateIndex + 1) % currentCandidates.length;
       tryPlayCandidate(currentStation, currentCandidates, nextIdx);
+    };
+
+    downloadBtn.onclick = () => {
+      const activeUrl = audio.currentSrc || (currentCandidates && currentCandidates[currentCandidateIndex]);
+      if (!activeUrl) {
+        playerStatusEl.textContent = "ابتدا یک شبکه را انتخاب یا پخش کنید";
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = activeUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      const safeName = (currentStation && currentStation.name ? currentStation.name : "stream")
+        .replace(/[^\w\u0600-\u06FF-]+/g, "_");
+      link.download = `${safeName}.mp3`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      playerStatusEl.textContent = "درخواست دانلود/باز کردن لینک استریم ارسال شد";
     };
 
     searchInputEl.oninput = renderStations;
