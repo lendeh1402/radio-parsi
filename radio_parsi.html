@@ -307,8 +307,10 @@
         badge: "گلها",
         preferDirect: true,
         urls: [
+          "http://s2.cdn1.iranseda.ir:1935/liveedge/radio-avaa/playlist.m3u8",
           "https://s1.cdn.iranseda.ir/live/radioava/playlist.m3u8",
           "http://s1.cdn.iranseda.ir/live/radioava/playlist.m3u8",
+          "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-payam/playlist.m3u8",
           "https://s1.cdn.iranseda.ir/live/radiopayam/playlist.m3u8"
         ]
       },
@@ -321,7 +323,8 @@
         preferDirect: true,
         urls: [
           "https://s1.cdn.iranseda.ir/live/radioiran/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radioiran/playlist.m3u8"
+          "http://s1.cdn.iranseda.ir/live/radioiran/playlist.m3u8",
+          "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-iran/playlist.m3u8"
         ]
       },
       {
@@ -333,7 +336,8 @@
         preferDirect: true,
         urls: [
           "https://s1.cdn.iranseda.ir/live/radiojavan/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiojavan/playlist.m3u8"
+          "http://s1.cdn.iranseda.ir/live/radiojavan/playlist.m3u8",
+          "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-javan/playlist.m3u8"
         ]
       },
       {
@@ -345,7 +349,8 @@
         preferDirect: true,
         urls: [
           "https://s1.cdn.iranseda.ir/live/radiopayam/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiopayam/playlist.m3u8"
+          "http://s1.cdn.iranseda.ir/live/radiopayam/playlist.m3u8",
+          "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-payam/playlist.m3u8"
         ]
       },
       {
@@ -356,6 +361,7 @@
         badge: "داخلی",
         preferDirect: true,
         urls: [
+          "http://s2.cdn1.iranseda.ir:1935/liveedge/radio-avaa/playlist.m3u8",
           "https://s1.cdn.iranseda.ir/live/radioava/playlist.m3u8",
           "http://s1.cdn.iranseda.ir/live/radioava/playlist.m3u8"
         ]
@@ -369,7 +375,8 @@
         preferDirect: true,
         urls: [
           "https://s1.cdn.iranseda.ir/live/radiofarhang/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiofarhang/playlist.m3u8"
+          "http://s1.cdn.iranseda.ir/live/radiofarhang/playlist.m3u8",
+          "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-farhang/playlist.m3u8"
         ]
       },
       {
@@ -381,7 +388,8 @@
         preferDirect: true,
         urls: [
           "https://s1.cdn.iranseda.ir/live/radiotehran/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiotehran/playlist.m3u8"
+          "http://s1.cdn.iranseda.ir/live/radiotehran/playlist.m3u8",
+          "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-tehran/playlist.m3u8"
         ]
       },
       {
@@ -393,7 +401,8 @@
         preferDirect: true,
         urls: [
           "https://s1.cdn.iranseda.ir/live/radiovarzesh/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiovarzesh/playlist.m3u8"
+          "http://s1.cdn.iranseda.ir/live/radiovarzesh/playlist.m3u8",
+          "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-varzesh/playlist.m3u8"
         ]
       },
       {
@@ -405,7 +414,8 @@
         preferDirect: true,
         urls: [
           "https://s1.cdn.iranseda.ir/live/radioquran/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radioquran/playlist.m3u8"
+          "http://s1.cdn.iranseda.ir/live/radioquran/playlist.m3u8",
+          "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-quran/playlist.m3u8"
         ]
       },
       {
@@ -417,7 +427,8 @@
         preferDirect: true,
         urls: [
           "https://s1.cdn.iranseda.ir/live/radiomaaref/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radiomaaref/playlist.m3u8"
+          "http://s1.cdn.iranseda.ir/live/radiomaaref/playlist.m3u8",
+          "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-maaref/playlist.m3u8"
         ]
       }
     ];
@@ -529,7 +540,7 @@
     function tryPlayCandidate(station, candidates, index) {
       if (!candidates || index >= candidates.length) {
         destroyHls();
-        playerStatusEl.textContent = "این شبکه در این لحظه پاسخ نداد (VPN یا سرور را بررسی کنید)";
+        playerStatusEl.textContent = "این شبکه در این لحظه پاسخ نداد؛ تغییر سرور یا شبکه دیگری را بزنید";
         statusDotEl.classList.add("error");
         renderStations();
         return;
@@ -554,15 +565,15 @@
         if (currentStation && currentStation.id === station.id && audio.paused) {
           tryPlayCandidate(station, candidates, index + 1);
         }
-      }, 7000);
+      }, 11000);
 
       const isHls = targetUrl.includes(".m3u8");
       if (isHls && window.Hls && window.Hls.isSupported()) {
         hlsInstance = new window.Hls({
           enableWorker: true,
           lowLatencyMode: false,
-          manifestLoadingTimeOut: 6000,
-          levelLoadingTimeOut: 6000
+          manifestLoadingTimeOut: 10000,
+          levelLoadingTimeOut: 10000
         });
         hlsInstance.loadSource(targetUrl);
         hlsInstance.attachMedia(audio);
