@@ -12,7 +12,6 @@
       --card-active: #10241c;
       --border: #233040;
       --accent: #10b981;
-      --accent-hover: #059669;
       --text: #f3f4f6;
       --muted: #9ca3af;
       --danger: #ef4444;
@@ -113,7 +112,6 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      transition: border-color 0.2s, background 0.2s;
     }
 
     .station-card.playing {
@@ -277,7 +275,7 @@
         type="text"
         id="searchInput"
         class="search-input"
-        placeholder="جستجوی رادیو (مثلاً گلها، فردا، جوان، نواهنگ...)"
+        placeholder="جستجوی رادیو (گلها، فردا، جوان، نواهنگ، پیام...)"
       />
       <button id="favFilterBtn" class="filter-btn">علاقه‌مندی‌ها</button>
       <button id="curatedFilterBtn" class="filter-btn active">همه فارسی‌ها</button>
@@ -301,7 +299,6 @@
   <script>
     const PROXY_BASE = "https://solitary-paper-0b54.nova-d993f2.workers.dev/?url=";
 
-    // شبکه‌های فارسی‌زبان منتخب، داخلی و رادیو گلها
     const CURATED_STATIONS = [
       {
         id: "golha-radio",
@@ -312,8 +309,7 @@
         preferDirect: true,
         urls: [
           "https://stream.radiojavan.com/golha",
-          "https://s1.radiojavan.com/golha",
-          "https://ice1.somafm.com/groovesalad-128-mp3"
+          "https://s1.radiojavan.com/golha"
         ]
       },
       {
@@ -473,6 +469,18 @@
         ]
       },
       {
+        id: "irib-tilavat",
+        name: "رادیو تلاوت | IRIB Radio Tilavat",
+        country: "Islamic Republic Of Iran",
+        tags: "iran,irib,tilavat,تلاوت,persian",
+        badge: "داخلی",
+        preferDirect: true,
+        urls: [
+          "https://s1.cdn.iranseda.ir/live/radiotilavat/playlist.m3u8",
+          "http://s1.cdn.iranseda.ir/live/radiotilavat/playlist.m3u8"
+        ]
+      },
+      {
         id: "radio-navahang-extra",
         name: "رادیو نواهنگ | Radio Navahang",
         country: "Islamic Republic Of Iran • Persian",
@@ -504,6 +512,28 @@
         preferDirect: false,
         urls: [
           "https://stream.radiojavdan.com/live"
+        ]
+      },
+      {
+        id: "persian-pop-radio",
+        name: "رادیو پاپ فارسی | Persian Pop",
+        country: "Persian • Pop Music",
+        tags: "persian,farsi,iran,pop,موسیقی پاپ",
+        badge: "فارسی",
+        preferDirect: false,
+        urls: [
+          "https://stream.zeno.fm/persianpop"
+        ]
+      },
+      {
+        id: "persian-nostalgia-radio",
+        name: "رادیو نوستالژی فارسی | Persian Nostalgia",
+        country: "Persian • Classic & Nostalgia",
+        tags: "persian,farsi,iran,nostalgia,نوستالژی,قدیمی",
+        badge: "فارسی",
+        preferDirect: false,
+        urls: [
+          "https://stream.zeno.fm/persiannostalgia"
         ]
       }
     ];
