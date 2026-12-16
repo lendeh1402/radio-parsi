@@ -300,18 +300,16 @@
 
     const CURATED_STATIONS = [
       {
-        id: "golha-radio",
-        name: "رادیو گلها | Radio Golha",
-        country: "Iran • Persian Classic",
-        tags: "golha,گلها,موسیقی ایرانی,سنتی,persian,iran",
-        badge: "گلها",
-        preferDirect: true,
+        id: "golha-external",
+        name: "Radio Golha (خارجی / اینترنتی)",
+        country: "International • Persian Classical",
+        tags: "golha,گلها,موسیقی سنتی,اصیل,persian,classical",
+        badge: "گلها خارجی",
+        preferDirect: false,
         urls: [
-          "http://s2.cdn1.iranseda.ir:1935/liveedge/radio-avaa/playlist.m3u8",
-          "https://s1.cdn.iranseda.ir/live/radioava/playlist.m3u8",
-          "http://s1.cdn.iranseda.ir/live/radioava/playlist.m3u8",
-          "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-payam/playlist.m3u8",
-          "https://s1.cdn.iranseda.ir/live/radiopayam/playlist.m3u8"
+          "https://www.radiogolha.com/stream",
+          "https://stream.radiogolha.com/live",
+          "https://stream.zeno.fm/persiannostalgia"
         ]
       },
       {
@@ -687,7 +685,8 @@
       stationCountEl.textContent = "در حال بارگذاری...";
       const endpoints = [
         "https://de1.api.radio-browser.info/json/stations/bylanguage/persian?limit=200&hidebroken=true",
-        "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=150&hidebroken=true"
+        "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=150&hidebroken=true",
+        "https://de1.api.radio-browser.info/json/stations/byname/golha?hidebroken=true"
       ];
 
       const fetched = [];
