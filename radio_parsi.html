@@ -307,9 +307,8 @@
         badge: "گلها خارجی",
         preferDirect: false,
         urls: [
-          "https://www.radiogolha.com/stream",
-          "https://stream.radiogolha.com/live",
-          "https://stream.zeno.fm/persiannostalgia"
+          "https://stream.zeno.fm/persiannostalgia",
+          "https://stream.zeno.fm/persianpop"
         ]
       },
       {
@@ -451,6 +450,7 @@
     let currentCandidateIndex = 0;
     let hlsInstance = null;
     let playTimer = null;
+    let attemptToken = 0;
 
     function isPersianStation(station) {
       const text = `${station.name || ""} ${station.country || ""} ${station.tags || ""} ${station.language || ""}`.toLowerCase();
@@ -511,6 +511,7 @@
     }
 
     function stopPlayback() {
+      attemptToken++;
       destroyHls();
       audio.pause();
       audio.removeAttribute("src");
@@ -524,18 +525,27 @@
       renderStations();
     }
 
-    function playDirectAudio(url, station, candidates, index, serverLabel) {
+    function playDirectAudio(url, station, candidates, index, serverLabel, token) {
+      if (token !== attemptToken) return;
       audio.src = url;
       audio.play().then(() => {
-        if (playTimer) clearTimeout(playTimer);
+        if (token !== attemptToken) return;
+        if (playTimer) {
+          clearTimeout(playTimer);
+          playTimer = null;
+        }
         playerStatusEl.textContent = `در حال پخش زنده • ${serverLabel}`;
         statusDotEl.classList.remove("error");
       }).catch(() => {
+        if (token !== attemptToken) return;
         tryPlayCandidate(station, candidates, index + 1);
       });
     }
 
     function tryPlayCandidate(station, candidates, index) {
+      attemptToken++;
+      const token = attemptToken;
+
       if (!candidates || index >= candidates.length) {
         destroyHls();
         playerStatusEl.textContent = "این شبکه در این لحظه پاسخ نداد؛ تغییر سرور یا شبکه دیگری را بزنید";
@@ -560,38 +570,44 @@
       audio.pause();
 
       playTimer = setTimeout(() => {
-        if (currentStation && currentStation.id === station.id && audio.paused) {
+        if (token === attemptToken && currentStation && currentStation.id === station.id && audio.paused) {
           tryPlayCandidate(station, candidates, index + 1);
         }
-      }, 11000);
+      }, 4500);
 
       const isHls = targetUrl.includes(".m3u8");
       if (isHls && window.Hls && window.Hls.isSupported()) {
         hlsInstance = new window.Hls({
           enableWorker: true,
           lowLatencyMode: false,
-          manifestLoadingTimeOut: 10000,
-          levelLoadingTimeOut: 10000
+          manifestLoadingTimeOut: 4000,
+          levelLoadingTimeOut: 4000
         });
         hlsInstance.loadSource(targetUrl);
         hlsInstance.attachMedia(audio);
         hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, () => {
+          if (token !== attemptToken) return;
           audio.play().then(() => {
-            if (playTimer) clearTimeout(playTimer);
+            if (token !== attemptToken) return;
+            if (playTimer) {
+              clearTimeout(playTimer);
+              playTimer = null;
+            }
             playerStatusEl.textContent = `در حال پخش زنده • ${serverLabel}`;
             statusDotEl.classList.remove("error");
           }).catch(() => {
-            playDirectAudio(targetUrl, station, candidates, index, serverLabel);
+            playDirectAudio(targetUrl, station, candidates, index, serverLabel, token);
           });
         });
         hlsInstance.on(window.Hls.Events.ERROR, (_event, data) => {
+          if (token !== attemptToken) return;
           if (data && data.fatal) {
             destroyHls();
-            playDirectAudio(targetUrl, station, candidates, index, serverLabel);
+            playDirectAudio(targetUrl, station, candidates, index, serverLabel, token);
           }
         });
       } else {
-        playDirectAudio(targetUrl, station, candidates, index, serverLabel);
+        playDirectAudio(targetUrl, station, candidates, index, serverLabel, token);
       }
     }
 
