@@ -19,7 +19,6 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --danger: #ef4444;
-      --glow-intensity: 0.14;
     }
 
     * {
@@ -29,38 +28,39 @@
 
     body {
       margin: 0;
-      padding: 0 14px 162px 14px;
+      padding: 0 14px 156px 14px;
       background:
-        radial-gradient(circle at 50% 0%, rgba(16, 185, 129, calc(var(--glow-intensity) + 0.16)), transparent 48%),
-        radial-gradient(circle at 50% 100%, rgba(56, 189, 248, calc(var(--glow-intensity) + 0.12)), transparent 52%),
+        radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.14), transparent 46%),
+        radial-gradient(circle at 50% 100%, rgba(56, 189, 248, 0.12), transparent 50%),
         var(--bg);
       color: var(--text);
       font-family: Tahoma, Vazirmatn, sans-serif;
       min-height: 100vh;
-      transition: background 0.25s ease;
     }
 
-    body.live-glow {
-      --glow-intensity: 0.36;
+    body.is-playing {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.34), transparent 50%),
+        radial-gradient(circle at 50% 100%, rgba(56, 189, 248, 0.28), transparent 54%),
+        var(--bg);
     }
 
     .sticky-header {
       position: sticky;
       top: 0;
       z-index: 50;
-      background: rgba(10, 16, 26, 0.94);
+      background: rgba(10, 16, 26, 0.96);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
       border-radius: 0 0 18px 18px;
       padding: 12px 14px;
       margin: 0 -14px 12px -14px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
-      transition: box-shadow 0.25s ease, border-color 0.25s ease;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
     }
 
-    body.live-glow .sticky-header {
-      border-bottom-color: rgba(16, 185, 129, 0.65);
-      box-shadow: 0 6px 26px rgba(16, 185, 129, 0.25);
+    body.is-playing .sticky-header {
+      border-bottom-color: rgba(16, 185, 129, 0.75);
+      box-shadow: 0 4px 28px rgba(16, 185, 129, 0.28);
     }
 
     .app-bar {
@@ -81,10 +81,9 @@
       height: 11px;
       border-radius: 50%;
       background: #64748b;
-      transition: all 0.2s ease;
     }
 
-    body.live-glow .brand-dot {
+    body.is-playing .brand-dot {
       background: var(--accent);
       box-shadow: 0 0 14px var(--accent), 0 0 24px rgba(56, 189, 248, 0.6);
     }
@@ -95,11 +94,10 @@
       font-weight: 700;
     }
 
-    .header-badges {
+    .header-right {
       display: flex;
       align-items: center;
       gap: 6px;
-      flex-wrap: wrap;
     }
 
     .badge-count {
@@ -112,9 +110,9 @@
       font-weight: 700;
     }
 
-    .drawer-toggle-btn {
+    .toggle-btn {
       background: var(--surface-2);
-      color: #e2e8f0;
+      color: var(--text);
       border: 1px solid var(--border);
       border-radius: 999px;
       padding: 4px 10px;
@@ -123,37 +121,68 @@
       cursor: pointer;
     }
 
-    .collapsible-panel {
-      overflow: hidden;
-      max-height: 360px;
-      opacity: 1;
-      transition: max-height 0.28s ease, opacity 0.22s ease, margin-top 0.25s ease;
+    .header-sections-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(22, 34, 51, 0.72);
+      border: 1px solid var(--border);
     }
 
-    .collapsible-panel.collapsed {
+    .header-section-labels {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .lbl-domestic {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.32);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .lbl-external {
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .drawer {
+      max-height: 240px;
+      opacity: 1;
+      overflow: hidden;
+      margin-top: 10px;
+      transition: max-height 0.25s ease, opacity 0.2s ease, margin-top 0.25s ease;
+    }
+
+    .drawer.folded {
       max-height: 0;
       opacity: 0;
       margin-top: 0;
       pointer-events: none;
     }
 
-    .sync-meta {
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-
-    .controls-bar {
+    .controls-row {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .search-input {
       flex: 1;
-      min-width: 170px;
+      min-width: 160px;
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
@@ -184,13 +213,13 @@
       font-weight: 700;
     }
 
-    .region-tabs {
+    .tabs-row {
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
     }
 
-    .region-tab {
+    .tab-btn {
       background: rgba(22, 34, 51, 0.75);
       color: var(--muted);
       border: 1px solid var(--border);
@@ -201,16 +230,51 @@
       cursor: pointer;
     }
 
-    .region-tab.active {
+    .tab-btn.active {
       background: rgba(56, 189, 248, 0.2);
       border-color: var(--cyan);
       color: #e0f2fe;
     }
 
-    .stations-list {
+    .stations-container {
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 14px;
+    }
+
+    .group-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 13px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .group-header.domestic {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+
+    .group-header.external {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+    }
+
+    .group-divider {
+      height: 2px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.55), rgba(16, 185, 129, 0.55), transparent);
+      margin: 4px 0;
     }
 
     .station-card {
@@ -264,7 +328,7 @@
     .station-meta {
       font-size: 12px;
       color: var(--muted);
-      line-height: 1.55;
+      line-height: 1.5;
       text-align: left;
       direction: ltr;
       word-break: break-word;
@@ -329,27 +393,26 @@
       flex-direction: column;
       gap: 8px;
       box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.55);
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
 
-    body.live-glow .player-bar {
-      border-top-color: rgba(16, 185, 129, 0.8);
-      box-shadow: 0 -8px 30px rgba(16, 185, 129, 0.28), 0 -2px 14px rgba(56, 189, 248, 0.18);
+    body.is-playing .player-bar {
+      border-top-color: rgba(16, 185, 129, 0.85);
+      box-shadow: 0 -8px 30px rgba(16, 185, 129, 0.32), 0 -2px 16px rgba(56, 189, 248, 0.22);
     }
 
-    .bottom-now-row {
+    .now-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
     }
 
-    .bottom-title-wrap {
+    .now-text {
       min-width: 0;
       flex: 1;
     }
 
-    .bottom-station-title {
+    .now-title {
       font-size: 14px;
       font-weight: 700;
       text-align: left;
@@ -362,40 +425,51 @@
     .player-status {
       font-size: 11px;
       color: var(--muted);
-      line-height: 1.4;
       margin-top: 2px;
     }
 
-    .wave-visualizer {
+    .light-show {
       display: flex;
       align-items: center;
       gap: 3px;
-      height: 30px;
-      padding: 4px 8px;
-      border-radius: 10px;
+      height: 26px;
+      padding: 3px 7px;
+      border-radius: 9px;
       background: rgba(7, 11, 17, 0.85);
       border: 1px solid var(--border);
       flex-shrink: 0;
-      opacity: 0.45;
-      transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      opacity: 0.4;
     }
 
-    .wave-visualizer.active {
+    .light-show.active {
       opacity: 1;
-      border-color: rgba(16, 185, 129, 0.75);
-      box-shadow: 0 0 14px rgba(16, 185, 129, 0.3);
+      border-color: rgba(16, 185, 129, 0.8);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
     }
 
-    .wave-bar {
+    .light-bar {
       width: 3.5px;
       height: 5px;
       border-radius: 999px;
       background: #475569;
-      transition: height 0.07s ease, background 0.2s ease;
     }
 
-    .wave-visualizer.active .wave-bar {
+    .light-show.active .light-bar {
       background: linear-gradient(180deg, var(--cyan), var(--accent));
+      animation: lightPulse 0.65s ease-in-out infinite;
+    }
+
+    .light-show.active .light-bar:nth-child(2n) {
+      animation-delay: 0.14s;
+    }
+
+    .light-show.active .light-bar:nth-child(3n) {
+      animation-delay: 0.28s;
+    }
+
+    @keyframes lightPulse {
+      0%, 100% { height: 5px; }
+      50% { height: 22px; }
     }
 
     .player-controls {
@@ -446,7 +520,7 @@
       margin-right: auto;
     }
 
-    body.live-glow .status-dot {
+    body.is-playing .status-dot {
       background: var(--accent);
       box-shadow: 0 0 12px var(--accent);
     }
@@ -463,53 +537,62 @@
         <span class="brand-dot"></span>
         <h1>رادیو پارسی</h1>
       </div>
-      <div class="header-badges">
+      <div class="header-right">
         <span class="badge-count" id="stationCount">در حال بارگذاری...</span>
-        <button class="drawer-toggle-btn" id="drawerToggleBtn" type="button">فیلتر و جستجو ▲</button>
+        <button class="toggle-btn" id="drawerToggleBtn" type="button">فیلتر ▲</button>
       </div>
     </div>
 
-    <div class="collapsible-panel" id="collapsiblePanel">
-      <div class="sync-meta" id="syncMeta">محل ذخیره دانلود: Downloads/RadioParsi • همگام‌سازی خودکار هر ۱۰ دقیقه</div>
+    <div class="header-sections-bar">
+      <div class="header-section-labels">
+        <span class="lbl-domestic">رادیوهای داخلی</span>
+        <span class="lbl-external">رادیوهای خارجی</span>
+      </div>
+      <div class="light-show header-light" id="headerLightShow" aria-hidden="true">
+        <span class="light-bar"></span>
+        <span class="light-bar"></span>
+        <span class="light-bar"></span>
+        <span class="light-bar"></span>
+        <span class="light-bar"></span>
+        <span class="light-bar"></span>
+      </div>
+    </div>
 
-      <div class="controls-bar">
+    <div class="drawer" id="drawer">
+      <div class="controls-row">
         <input
           type="text"
           id="searchInput"
           class="search-input"
-          placeholder="جستجو (ایران، جوان، پیام، اقتصاد، نمایش، گلها، آمریکا...)"
+          placeholder="جستجو (ایران، جوان، پیام، گفتگو، گلها، آمریکا...)"
         />
         <button id="favFilterBtn" class="filter-btn" type="button">علاقه‌مندی‌ها</button>
-        <button id="refreshBtn" class="filter-btn active" type="button">بروزرسانی فوری</button>
+        <button id="refreshBtn" class="filter-btn active" type="button">بروزرسانی</button>
       </div>
 
-      <div class="region-tabs">
-        <button class="region-tab active" data-region="all" type="button">همه فارسی‌زبان‌ها</button>
-        <button class="region-tab" data-region="domestic" type="button">داخلی (ایران)</button>
-        <button class="region-tab" data-region="external" type="button">خارج از کشور</button>
+      <div class="tabs-row">
+        <button class="tab-btn active" data-region="all" type="button">همه</button>
+        <button class="tab-btn" data-region="domestic" type="button">داخلی</button>
+        <button class="tab-btn" data-region="external" type="button">خارجی</button>
       </div>
     </div>
   </header>
 
-  <main id="stationsList" class="stations-list"></main>
+  <main id="stationsContainer" class="stations-container"></main>
 
-  <footer class="player-bar" id="playerBar">
-    <div class="bottom-now-row">
-      <div class="bottom-title-wrap">
-        <div class="bottom-station-title" id="bottomStationTitle">هیچ شبکه‌ای انتخاب نشده است</div>
-        <div id="playerStatus" class="player-status">آماده پخش • محل ذخیره دانلود: Downloads/RadioParsi</div>
+  <footer class="player-bar">
+    <div class="now-row">
+      <div class="now-text">
+        <div class="now-title" id="nowTitle">هیچ شبکه‌ای انتخاب نشده است</div>
+        <div id="playerStatus" class="player-status">آماده پخش</div>
       </div>
-      <div class="wave-visualizer" id="waveVisualizer" aria-hidden="true">
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
+      <div class="light-show footer-light" id="footerLightShow" aria-hidden="true">
+        <span class="light-bar"></span>
+        <span class="light-bar"></span>
+        <span class="light-bar"></span>
+        <span class="light-bar"></span>
+        <span class="light-bar"></span>
+        <span class="light-bar"></span>
       </div>
     </div>
     <div class="player-controls">
@@ -524,8 +607,6 @@
 
   <script>
     const PROXY_BASE = "https://solitary-paper-0b54.nova-d993f2.workers.dev/?url=";
-    const CACHE_KEY = "radio_parsi_cached_stations_v5";
-    const AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       const slugList = Array.isArray(slugs) ? slugs : [slugs];
@@ -538,7 +619,7 @@
       return {
         id,
         name: `${nameFa} | ${nameEn}`,
-        country: "Iran • IRIB",
+        country: "Iran",
         tags: `iran,irib,${slugList.join(",")},${nameFa},persian,${tagsExtra || ""}`,
         badge: "داخلی",
         isDomestic: true,
@@ -547,11 +628,11 @@
       };
     }
 
-    const CURATED_STATIONS = [
+    const BASE_STATIONS = [
       createIribStation("irib-iran", "رادیو ایران", "IRIB Radio Iran", ["radioiran", "radio-iran"], "سراسری"),
       createIribStation("irib-javan", "رادیو جوان", "IRIB Radio Javan", ["radiojavan", "radio-javan"], "جوان"),
       createIribStation("irib-payam", "رادیو پیام", "IRIB Radio Payam", ["radiopayam", "radio-payam"], "پیام"),
-      createIribStation("irib-ava", "رادیو آوا", "IRIB Radio Ava", ["radioava", "radio-avaa"], "آوا,موسیقی"),
+      createIribStation("irib-ava", "رادیو آوا", "IRIB Radio Ava", ["radioava", "radio-avaa"], "آوا"),
       createIribStation("irib-farhang", "رادیو فرهنگ", "IRIB Radio Farhang", ["radiofarhang", "radio-farhang"], "فرهنگ"),
       createIribStation("irib-tehran", "رادیو تهران", "IRIB Radio Tehran", ["radiotehran", "radio-tehran"], "تهران"),
       createIribStation("irib-varzesh", "رادیو ورزش", "IRIB Radio Varzesh", ["radiovarzesh", "radio-varzesh"], "ورزش"),
@@ -561,7 +642,7 @@
       createIribStation("irib-salamat", "رادیو سلامت", "IRIB Radio Salamat", ["radiosalamat", "radio-salamat"], "سلامت"),
       createIribStation("irib-namayesh", "رادیو نمایش", "IRIB Radio Namayesh", ["radionamayesh", "radio-namayesh"], "نمایش"),
       createIribStation("irib-goftogu", "رادیو گفتگو", "IRIB Radio Goftogu", ["radiogoftogoo", "radiogoftogu", "radio-goftogu"], "گفتگو,گفت‌وگو"),
-      createIribStation("irib-saba", "رادیو صبا", "IRIB Radio Saba", ["radiosaba", "radio-saba"], "صبا,طنز"),
+      createIribStation("irib-saba", "رادیو صبا", "IRIB Radio Saba", ["radiosaba", "radio-saba"], "صبا"),
       createIribStation("irib-serat", "رادیو صراط", "IRIB Radio Serat", ["radioserat", "radio-serat"], "صراط"),
       createIribStation("irib-kish", "رادیو کیش", "IRIB Kish Radio", ["radiokish", "radio-kish"], "کیش,استانی"),
       createIribStation("irib-alborz", "رادیو البرز", "IRIB Alborz Radio", ["radioalborz", "radio-alborz"], "البرز,استانی"),
@@ -569,29 +650,24 @@
       createIribStation("irib-isfahan", "رادیو اصفهان", "IRIB Isfahan Radio", ["radioisfahan", "radio-isfahan"], "اصفهان,استانی"),
       createIribStation("irib-fars", "رادیو فارس", "IRIB Fars Radio", ["radiofars", "radio-fars", "radioshiraz"], "شیراز,فارس,استانی"),
       createIribStation("irib-azarbayjan", "رادیو آذربایجان شرقی", "IRIB Tabriz Radio", ["radiotabriz", "radio-tabriz", "radioazarbaijan"], "تبریز,آذربایجان,استانی"),
-      createIribStation("irib-mazandaran", "رادیو مازندران", "IRIB Mazandaran Radio", ["radiomazandaran", "radio-mazandaran", "radiosari"], "ساری,مازندران,استانی"),
-      createIribStation("irib-gilan", "رادیو گیلان", "IRIB Gilan Radio", ["radiogilan", "radio-gilan", "radiorasht"], "رشت,گیلان,استانی"),
-      createIribStation("irib-kerman", "رادیو کرمان", "IRIB Kerman Radio", ["radiokerman", "radio-kerman"], "کرمان,استانی"),
-      createIribStation("irib-yazd", "رادیو یزد", "IRIB Yazd Radio", ["radioyazd", "radio-yazd"], "یزد,استانی"),
       {
-        id: "golha-persian-curated",
-        name: "رادیو گلها | Radio Golha",
+        id: "golha-external",
+        name: "Radio Golha | رادیو گلها",
         country: "International • Persian Classical",
-        tags: "golha,گلها,موسیقی سنتی,اصیل,persian,classical",
+        tags: "golha,گلها,موسیقی سنتی,persian,classical",
         badge: "خارجی",
         isDomestic: false,
         preferDirect: false,
         urls: [
           "https://stream.zeno.fm/persiannostalgia",
-          "https://stream.zeno.fm/persiantraditional",
-          "https://stream.zeno.fm/golha"
+          "https://stream.zeno.fm/persiantraditional"
         ]
       },
       {
-        id: "voa-persian-curated",
-        name: "صدای فارسی آمریکا | VOA Persian",
+        id: "voa-persian",
+        name: "VOA Persian | صدای آمریکا",
         country: "USA • Persian Service",
-        tags: "voa,america,صدای آمریکا,آمریکا,persian,farsi",
+        tags: "voa,america,آمریکا,صدای آمریکا,persian,farsi",
         badge: "خارجی",
         isDomestic: false,
         preferDirect: false,
@@ -603,223 +679,67 @@
     ];
 
     const audio = document.getElementById("audioPlayer");
-    const stationsListEl = document.getElementById("stationsList");
+    const stationsContainerEl = document.getElementById("stationsContainer");
     const stationCountEl = document.getElementById("stationCount");
-    const syncMetaEl = document.getElementById("syncMeta");
     const drawerToggleBtn = document.getElementById("drawerToggleBtn");
-    const collapsiblePanelEl = document.getElementById("collapsiblePanel");
+    const drawerEl = document.getElementById("drawer");
     const searchInputEl = document.getElementById("searchInput");
     const favFilterBtn = document.getElementById("favFilterBtn");
     const refreshBtn = document.getElementById("refreshBtn");
-    const regionTabs = document.querySelectorAll(".region-tab");
-    const bottomStationTitleEl = document.getElementById("bottomStationTitle");
-    const waveVisualizerEl = document.getElementById("waveVisualizer");
-    const waveBars = Array.from(document.querySelectorAll(".wave-bar"));
+    const tabBtns = document.querySelectorAll(".tab-btn");
+    const nowTitleEl = document.getElementById("nowTitle");
+    const headerLightShowEl = document.getElementById("headerLightShow");
+    const footerLightShowEl = document.getElementById("footerLightShow");
     const playerStatusEl = document.getElementById("playerStatus");
     const stopBtn = document.getElementById("stopBtn");
     const switchServerBtn = document.getElementById("switchServerBtn");
     const downloadBtn = document.getElementById("downloadBtn");
     const statusDotEl = document.getElementById("statusDot");
 
-    let allStations = [...CURATED_STATIONS];
+    let allStations = [...BASE_STATIONS];
     let favorites = JSON.parse(localStorage.getItem("radio_parsi_favs") || "[]");
     let onlyFavorites = false;
     let regionFilter = "all";
-    let isPanelCollapsed = false;
-    let manualDrawerOverride = false;
+    let isFolded = false;
+    let manualToggle = false;
     let currentStation = null;
     let currentCandidates = [];
     let currentCandidateIndex = 0;
     let hlsInstance = null;
     let playTimer = null;
     let attemptToken = 0;
-    let isSyncing = false;
-    let waveRafId = null;
-    let audioCtx = null;
-    let analyser = null;
-    let freqData = null;
-    let isLivePlaying = false;
 
-    function setPanelCollapsed(collapsed) {
-      isPanelCollapsed = collapsed;
-      collapsiblePanelEl.classList.toggle("collapsed", collapsed);
-      drawerToggleBtn.textContent = collapsed ? "فیلتر و جستجو ▼" : "فیلتر و جستجو ▲";
+    function setFolded(state) {
+      isFolded = state;
+      drawerEl.classList.toggle("folded", isFolded);
+      drawerToggleBtn.textContent = isFolded ? "فیلتر ▼" : "فیلتر ▲";
     }
 
     drawerToggleBtn.onclick = () => {
-      manualDrawerOverride = true;
-      setPanelCollapsed(!isPanelCollapsed);
+      manualToggle = true;
+      setFolded(!isFolded);
     };
 
     window.addEventListener("scroll", () => {
-      if (manualDrawerOverride) return;
-      if (window.scrollY > 45 && !isPanelCollapsed) {
-        setPanelCollapsed(true);
-      } else if (window.scrollY <= 15 && isPanelCollapsed) {
-        setPanelCollapsed(false);
+      if (manualToggle) return;
+      if (window.scrollY > 36 && !isFolded) {
+        setFolded(true);
+      } else if (window.scrollY <= 10 && isFolded) {
+        setFolded(false);
       }
     }, { passive: true });
 
-    function initAudioAnalyserIfPossible() {
-      try {
-        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          audioCtx = new Ctx();
-          const src = audioCtx.createMediaElementSource(audio);
-          analyser = audioCtx.createAnalyser();
-          analyser.fftSize = 64;
-          src.connect(analyser);
-          analyser.connect(audioCtx.destination);
-          freqData = new Uint8Array(analyser.frequencyBinCount);
-        }
-        if (audioCtx && audioCtx.state === "suspended") {
-          audioCtx.resume().catch(() => {});
-        }
-      } catch (_e) {}
+    function setPlayingVisual(active, isError) {
+      const on = Boolean(active);
+      document.body.classList.toggle("is-playing", on);
+      headerLightShowEl.classList.toggle("active", on);
+      footerLightShowEl.classList.toggle("active", on);
+      statusDotEl.classList.toggle("error", Boolean(isError));
     }
 
-    function stopWaveAnimation() {
-      isLivePlaying = false;
-      document.body.classList.remove("live-glow");
-      waveVisualizerEl.classList.remove("active");
-      if (waveRafId) {
-        cancelAnimationFrame(waveRafId);
-        waveRafId = null;
-      }
-      waveBars.forEach((b) => {
-        b.style.height = "5px";
-      });
-    }
-
-    function startWaveAnimation() {
-      isLivePlaying = true;
-      document.body.classList.add("live-glow");
-      waveVisualizerEl.classList.add("active");
-      if (waveRafId) cancelAnimationFrame(waveRafId);
-
-      const tick = () => {
-        if (!isLivePlaying || audio.paused) {
-          stopWaveAnimation();
-          return;
-        }
-
-        let hasRealEnergy = false;
-        if (analyser && freqData) {
-          analyser.getByteFrequencyData(freqData);
-          const sum = freqData.reduce((acc, v) => acc + v, 0);
-          if (sum > 20) {
-            hasRealEnergy = true;
-            waveBars.forEach((bar, idx) => {
-              const val = freqData[idx * 2] || 0;
-              const h = Math.max(5, Math.min(26, Math.round((val / 255) * 26)));
-              bar.style.height = `${h}px`;
-            });
-          }
-        }
-
-        if (!hasRealEnergy) {
-          const now = performance.now() * 0.0085;
-          waveBars.forEach((bar, idx) => {
-            const wave = Math.abs(Math.sin(now + idx * 0.65)) * 0.72 + Math.abs(Math.cos(now * 0.75 - idx * 0.4)) * 0.28;
-            const h = Math.max(5, Math.min(25, Math.round(5 + wave * 20)));
-            bar.style.height = `${h}px`;
-          });
-        }
-
-        waveRafId = requestAnimationFrame(tick);
-      };
-
-      waveRafId = requestAnimationFrame(tick);
-    }
-
-    function classifyDomesticStation(station) {
-      if (typeof station.isDomestic === "boolean") return station.isDomestic;
-      const joinedUrls = Array.isArray(station.urls) ? station.urls.join(" ").toLowerCase() : "";
-      const nameAndTags = `${station.name || ""} ${station.tags || ""}`.toLowerCase();
-      return (
-        joinedUrls.includes("iranseda.ir") ||
-        joinedUrls.includes("irib.ir") ||
-        joinedUrls.includes(".ir/") ||
-        nameAndTags.includes("irib") ||
-        nameAndTags.includes("صدا و سیما")
-      );
-    }
-
-    function loadCachedStations() {
-      try {
-        const raw = localStorage.getItem(CACHE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.stations) && parsed.stations.length > 0) {
-          allStations = parsed.stations.map((s) => ({
-            ...s,
-            isDomestic: classifyDomesticStation(s),
-            badge: classifyDomesticStation(s) ? (s.badge || "داخلی") : (s.badge || "خارجی")
-          }));
-          if (parsed.updatedAt) {
-            syncMetaEl.textContent = `آخرین همگام‌سازی: ${parsed.updatedAt} • ذخیره دانلود: Downloads/RadioParsi`;
-          }
-        }
-      } catch (_e) {}
-    }
-
-    function saveCachedStations(stations) {
-      try {
-        const nowTime = new Date().toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ stations, updatedAt: nowTime }));
-        syncMetaEl.textContent = `آخرین همگام‌سازی: ${nowTime} • ذخیره دانلود: Downloads/RadioParsi`;
-      } catch (_e) {}
-    }
-
-    function syncVisualState(mode, titleText, statusText) {
-      statusDotEl.classList.remove("error");
-
-      if (titleText !== undefined) bottomStationTitleEl.textContent = titleText;
-      if (statusText !== undefined) playerStatusEl.textContent = statusText;
-
-      if (mode === "playing") {
-        startWaveAnimation();
-      } else if (mode === "error") {
-        statusDotEl.classList.add("error");
-        stopWaveAnimation();
-      } else {
-        stopWaveAnimation();
-      }
-    }
-
-    function isPersianStation(station) {
-      const name = (station.name || "").toLowerCase();
-      const country = (station.country || "").toLowerCase();
-      const tags = (station.tags || "").toLowerCase();
-      const lang = (station.language || "").toLowerCase();
-      const text = `${name} ${country} ${tags} ${lang}`;
-
-      const hasPersianScript = /[\u0600-\u06FF]/.test(station.name || "") || /[\u0600-\u06FF]/.test(station.tags || "");
-      const explicitPersianLangOrTag =
-        lang.includes("persian") ||
-        lang.includes("farsi") ||
-        tags.includes("persian") ||
-        tags.includes("farsi") ||
-        name.includes("persian") ||
-        name.includes("farsi") ||
-        name.includes("iran") ||
-        name.includes("irib");
-
-      const blockNonPersian =
-        name.includes("indonesia") ||
-        name.includes("macau") ||
-        name.includes("subaxnimo") ||
-        name.includes("cantinho") ||
-        name.includes("voar-") ||
-        text.includes("armenian") ||
-        text.includes("turkiye") ||
-        text.includes("baghdad") ||
-        text.includes("iraq") ||
-        text.includes("gospel") ||
-        text.includes("portugal") ||
-        text.includes("somalia");
-
-      return (hasPersianScript || explicitPersianLangOrTag) && !blockNonPersian;
+    function isDomesticUrl(url) {
+      const u = String(url || "").toLowerCase();
+      return u.includes("iranseda.ir") || u.includes("irib.ir") || u.includes(".ir/");
     }
 
     function buildStreamCandidates(station) {
@@ -831,13 +751,7 @@
       for (const rawUrl of rawUrls) {
         const cleanUrl = String(rawUrl).trim();
         if (!cleanUrl) continue;
-        const isDomestic =
-          station.preferDirect ||
-          cleanUrl.includes("iranseda.ir") ||
-          cleanUrl.includes("irib.ir") ||
-          cleanUrl.includes(".ir/");
-
-        if (isDomestic) {
+        if (station.preferDirect || isDomesticUrl(cleanUrl)) {
           candidates.push(cleanUrl);
           candidates.push(PROXY_BASE + encodeURIComponent(cleanUrl));
         } else {
@@ -868,13 +782,14 @@
       currentStation = null;
       currentCandidates = [];
       currentCandidateIndex = 0;
-      syncVisualState("idle", "هیچ شبکه‌ای انتخاب نشده است", "متوقف شد • محل ذخیره دانلود: Downloads/RadioParsi");
+      nowTitleEl.textContent = "هیچ شبکه‌ای انتخاب نشده است";
+      playerStatusEl.textContent = "متوقف شد";
+      setPlayingVisual(false, false);
       renderStations();
     }
 
     function playDirectAudio(url, station, candidates, index, serverLabel, token) {
       if (token !== attemptToken) return;
-      initAudioAnalyserIfPossible();
       audio.src = url;
       audio.play().then(() => {
         if (token !== attemptToken) return;
@@ -882,7 +797,9 @@
           clearTimeout(playTimer);
           playTimer = null;
         }
-        syncVisualState("playing", station.name, `در حال پخش زنده • ${serverLabel}`);
+        nowTitleEl.textContent = station.name;
+        playerStatusEl.textContent = `در حال پخش • ${serverLabel}`;
+        setPlayingVisual(true, false);
         renderStations();
       }).catch(() => {
         if (token !== attemptToken) return;
@@ -896,11 +813,9 @@
 
       if (!candidates || index >= candidates.length) {
         destroyHls();
-        syncVisualState(
-          "error",
-          station.name,
-          "این شبکه در این لحظه پاسخ نداد؛ تغییر سرور یا شبکه دیگری را بزنید"
-        );
+        nowTitleEl.textContent = station.name;
+        playerStatusEl.textContent = "پخش نشد؛ تغییر سرور یا شبکه دیگری را بزنید";
+        setPlayingVisual(false, true);
         renderStations();
         return;
       }
@@ -912,7 +827,9 @@
       const targetUrl = candidates[index];
       const serverLabel = `سرور ${index + 1} از ${candidates.length}`;
 
-      syncVisualState("connecting", station.name, `در حال اتصال... • ${serverLabel}`);
+      nowTitleEl.textContent = station.name;
+      playerStatusEl.textContent = `در حال اتصال... • ${serverLabel}`;
+      setPlayingVisual(false, false);
       renderStations();
 
       destroyHls();
@@ -926,7 +843,6 @@
 
       const isHls = targetUrl.includes(".m3u8");
       if (isHls && window.Hls && window.Hls.isSupported()) {
-        initAudioAnalyserIfPossible();
         hlsInstance = new window.Hls({
           enableWorker: true,
           lowLatencyMode: false,
@@ -943,7 +859,9 @@
               clearTimeout(playTimer);
               playTimer = null;
             }
-            syncVisualState("playing", station.name, `در حال پخش زنده • ${serverLabel}`);
+            nowTitleEl.textContent = station.name;
+            playerStatusEl.textContent = `در حال پخش • ${serverLabel}`;
+            setPlayingVisual(true, false);
             renderStations();
           }).catch(() => {
             playDirectAudio(targetUrl, station, candidates, index, serverLabel, token);
@@ -964,12 +882,14 @@
     audio.onplaying = () => {
       if (!currentStation) return;
       const serverLabel = `سرور ${currentCandidateIndex + 1} از ${currentCandidates.length}`;
-      syncVisualState("playing", currentStation.name, `در حال پخش زنده • ${serverLabel}`);
+      nowTitleEl.textContent = currentStation.name;
+      playerStatusEl.textContent = `در حال پخش • ${serverLabel}`;
+      setPlayingVisual(true, false);
       renderStations();
     };
 
     audio.onpause = () => {
-      stopWaveAnimation();
+      setPlayingVisual(false, statusDotEl.classList.contains("error"));
       renderStations();
     };
 
@@ -991,92 +911,128 @@
     function getFilteredStations() {
       const q = searchInputEl.value.trim().toLowerCase();
       return allStations.filter((st) => {
-        const domestic = classifyDomesticStation(st);
         if (onlyFavorites && !favorites.includes(st.id)) return false;
-        if (regionFilter === "domestic" && !domestic) return false;
-        if (regionFilter === "external" && domestic) return false;
+        if (regionFilter === "domestic" && !st.isDomestic) return false;
+        if (regionFilter === "external" && st.isDomestic) return false;
         if (!q) return true;
         const hay = `${st.name} ${st.country} ${st.tags}`.toLowerCase();
         return hay.includes(q);
       });
     }
 
+    function buildStationCard(st) {
+      const isCurrent = currentStation && currentStation.id === st.id;
+      const isFav = favorites.includes(st.id);
+      const hasError = isCurrent && statusDotEl.classList.contains("error");
+      const isActuallyPlaying = isCurrent && !hasError && !audio.paused;
+
+      const card = document.createElement("div");
+      card.className = `station-card ${isActuallyPlaying ? "playing" : ""}`;
+
+      const topRow = document.createElement("div");
+      topRow.className = "station-top";
+
+      const badge = document.createElement("span");
+      badge.className = `station-tag ${st.isDomestic ? "" : "intl"}`;
+      badge.textContent = st.badge || (st.isDomestic ? "داخلی" : "خارجی");
+
+      const title = document.createElement("h2");
+      title.className = "station-name";
+      title.textContent = st.name;
+
+      topRow.appendChild(badge);
+      topRow.appendChild(title);
+
+      const meta = document.createElement("div");
+      meta.className = "station-meta";
+      meta.textContent = `${st.country}${st.tags ? " • " + st.tags : ""}`;
+
+      const actions = document.createElement("div");
+      actions.className = "station-actions";
+
+      const favBtn = document.createElement("button");
+      favBtn.className = `fav-btn ${isFav ? "active" : ""}`;
+      favBtn.textContent = isFav ? "♥" : "♡";
+      favBtn.onclick = () => toggleFavorite(st.id);
+
+      const playBtn = document.createElement("button");
+      playBtn.className = `play-btn ${isActuallyPlaying ? "playing" : ""} ${hasError ? "error" : ""}`;
+      playBtn.textContent = isActuallyPlaying ? "در حال پخش" : (hasError ? "تلاش مجدد" : "پخش");
+      playBtn.onclick = () => {
+        if (isCurrent && !audio.paused) {
+          stopPlayback();
+        } else {
+          const candidates = buildStreamCandidates(st);
+          tryPlayCandidate(st, candidates, 0);
+        }
+      };
+
+      actions.appendChild(favBtn);
+      actions.appendChild(playBtn);
+
+      card.appendChild(topRow);
+      card.appendChild(meta);
+      card.appendChild(actions);
+      return card;
+    }
+
+    function renderGroup(titleText, typeClass, items) {
+      if (!items || items.length === 0) return null;
+      const section = document.createElement("section");
+      section.className = "group-section";
+
+      const header = document.createElement("div");
+      header.className = `group-header ${typeClass}`;
+      header.innerHTML = `<span>${titleText}</span><span>${items.length} شبکه</span>`;
+      section.appendChild(header);
+
+      items.forEach((st) => {
+        section.appendChild(buildStationCard(st));
+      });
+      return section;
+    }
+
     function renderStations() {
       const list = getFilteredStations();
       stationCountEl.textContent = `${list.length} شبکه`;
-      stationsListEl.innerHTML = "";
+      stationsContainerEl.innerHTML = "";
 
-      list.forEach((st) => {
-        const domestic = classifyDomesticStation(st);
-        const isCurrent = currentStation && currentStation.id === st.id;
-        const isFav = favorites.includes(st.id);
-        const hasError = isCurrent && statusDotEl.classList.contains("error");
-        const isActuallyPlaying = isCurrent && !hasError && !audio.paused;
+      const domesticList = list.filter((s) => s.isDomestic);
+      const externalList = list.filter((s) => !s.isDomestic);
 
-        const card = document.createElement("div");
-        card.className = `station-card ${isActuallyPlaying ? "playing" : ""}`;
-
-        const topRow = document.createElement("div");
-        topRow.className = "station-top";
-
-        const badge = document.createElement("span");
-        badge.className = `station-tag ${domestic ? "" : "intl"}`;
-        badge.textContent = domestic ? (st.badge || "داخلی") : (st.badge || "خارجی");
-
-        const title = document.createElement("h2");
-        title.className = "station-name";
-        title.textContent = st.name;
-
-        topRow.appendChild(badge);
-        topRow.appendChild(title);
-
-        const meta = document.createElement("div");
-        meta.className = "station-meta";
-        const bitrateInfo = st.bitrate ? ` • ${st.bitrate}kbps` : "";
-        meta.textContent = `${st.country}${bitrateInfo}${st.tags ? " • " + st.tags : ""}`;
-
-        const actions = document.createElement("div");
-        actions.className = "station-actions";
-
-        const favBtn = document.createElement("button");
-        favBtn.className = `fav-btn ${isFav ? "active" : ""}`;
-        favBtn.textContent = isFav ? "♥" : "♡";
-        favBtn.onclick = () => toggleFavorite(st.id);
-
-        const playBtn = document.createElement("button");
-        playBtn.className = `play-btn ${isActuallyPlaying ? "playing" : ""} ${hasError ? "error" : ""}`;
-        playBtn.textContent = isActuallyPlaying ? "در حال پخش" : (hasError ? "تلاش مجدد" : "پخش");
-        playBtn.onclick = () => {
-          if (isCurrent && !audio.paused) {
-            stopPlayback();
-          } else {
-            const candidates = buildStreamCandidates(st);
-            tryPlayCandidate(st, candidates, 0);
-          }
-        };
-
-        actions.appendChild(favBtn);
-        actions.appendChild(playBtn);
-
-        card.appendChild(topRow);
-        card.appendChild(meta);
-        card.appendChild(actions);
-        stationsListEl.appendChild(card);
-      });
-    }
-
-    async function loadApiStations(isManual = false) {
-      if (isSyncing) return;
-      isSyncing = true;
-      if (isManual) {
-        stationCountEl.textContent = "در حال جستجو...";
-        syncMetaEl.textContent = "در حال دریافت جدیدترین شبکه‌های فارسی داخل و خارج...";
+      if (regionFilter === "domestic") {
+        const sec = renderGroup("بخش رادیوهای داخلی", "domestic", domesticList);
+        if (sec) stationsContainerEl.appendChild(sec);
+        return;
       }
 
+      if (regionFilter === "external") {
+        const sec = renderGroup("بخش رادیوهای خارجی", "external", externalList);
+        if (sec) stationsContainerEl.appendChild(sec);
+        return;
+      }
+
+      const domSec = renderGroup("بخش رادیوهای داخلی", "domestic", domesticList);
+      const extSec = renderGroup("بخش رادیوهای خارجی", "external", externalList);
+
+      if (domSec) stationsContainerEl.appendChild(domSec);
+      if (domSec && extSec) {
+        const divider = document.createElement("div");
+        divider.className = "group-divider";
+        stationsContainerEl.appendChild(divider);
+      }
+      if (extSec) stationsContainerEl.appendChild(extSec);
+    }
+
+    function isPersianCandidate(name, tags, lang) {
+      const text = `${name || ""} ${tags || ""} ${lang || ""}`.toLowerCase();
+      return /[\u0600-\u06FF]/.test(name || "") || text.includes("persian") || text.includes("farsi");
+    }
+
+    async function loadApiStations() {
       const endpoints = [
-        "https://de1.api.radio-browser.info/json/stations/bylanguage/persian?limit=250&hidebroken=true&order=bitrate&reverse=true",
-        "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=200&hidebroken=true",
-        "https://de2.api.radio-browser.info/json/stations/bylanguage/persian?limit=200&hidebroken=true"
+        "https://de1.api.radio-browser.info/json/stations/bylanguage/persian?limit=150&hidebroken=true",
+        "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=150&hidebroken=true"
       ];
 
       const fetched = [];
@@ -1086,21 +1042,16 @@
           if (!res.ok) continue;
           const data = await res.json();
           if (Array.isArray(data)) {
-            data.forEach((item, i) => {
+            data.forEach((item, idx) => {
               const streamUrl = item.url_resolved || item.url;
               if (!streamUrl) return;
-              const lowerUrl = streamUrl.toLowerCase();
-              const domestic =
-                lowerUrl.includes("iranseda.ir") ||
-                lowerUrl.includes("irib.ir") ||
-                lowerUrl.includes(".ir/");
+              if (!isPersianCandidate(item.name, item.tags, item.language)) return;
+              const domestic = isDomesticUrl(streamUrl);
               fetched.push({
-                id: item.stationuuid || `rb-${i}-${item.name}`,
+                id: item.stationuuid || `rb-${idx}-${item.name}`,
                 name: (item.name || "شبکه رادیویی").trim(),
-                country: domestic ? "Iran" : (item.country || "International Persian"),
+                country: domestic ? "Iran" : (item.country || "International"),
                 tags: item.tags || "persian",
-                language: item.language || "persian",
-                bitrate: item.bitrate || 0,
                 badge: domestic ? "داخلی" : "خارجی",
                 isDomestic: domestic,
                 preferDirect: domestic,
@@ -1111,20 +1062,17 @@
         } catch (_e) {}
       }
 
-      const seen = new Set(CURATED_STATIONS.map((s) => s.name.toLowerCase()));
-      const merged = [...CURATED_STATIONS];
-
+      const seen = new Set(BASE_STATIONS.map((s) => s.name.toLowerCase()));
+      const merged = [...BASE_STATIONS];
       for (const st of fetched) {
         const key = st.name.toLowerCase();
-        if (!seen.has(key) && isPersianStation(st)) {
+        if (!seen.has(key)) {
           seen.add(key);
           merged.push(st);
         }
       }
 
       allStations = merged;
-      saveCachedStations(merged);
-      isSyncing = false;
       renderStations();
     }
 
@@ -1136,48 +1084,25 @@
       tryPlayCandidate(currentStation, currentCandidates, nextIdx);
     };
 
-    downloadBtn.onclick = async () => {
+    downloadBtn.onclick = () => {
       const activeUrl = audio.currentSrc || (currentCandidates && currentCandidates[currentCandidateIndex]);
       if (!activeUrl) {
-        playerStatusEl.textContent = "ابتدا یک شبکه را انتخاب یا پخش کنید • محل ذخیره دانلود: Downloads/RadioParsi";
+        playerStatusEl.textContent = "ابتدا یک شبکه را انتخاب کنید";
         return;
       }
       if (activeUrl.includes(".m3u8")) {
-        playerStatusEl.textContent = "این استریم به صورت زنده/تکه‌ای (HLS) است و دانلود مستقیم فایل یکپارچه ندارد";
+        playerStatusEl.textContent = "استریم زنده HLS دانلود مستقیم فایل ندارد";
         return;
       }
-
-      const safeName = (currentStation && currentStation.name ? currentStation.name : "radio_parsi")
-        .replace(/[^\w\u0600-\u06FF-]+/g, "_");
-      const stamp = new Date().toISOString().slice(0, 10);
-      const fileName = `RadioParsi_${safeName}_${stamp}.mp3`;
-
-      playerStatusEl.textContent = "در حال دریافت فایل برای ذخیره در Downloads/RadioParsi...";
-
-      try {
-        const resp = await fetch(activeUrl);
-        if (!resp.ok) throw new Error("fetch failed");
-        const blob = await resp.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = blobUrl;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
-        playerStatusEl.textContent = `ذخیره شد (${fileName}) در پوشه Downloads / RadioParsi`;
-      } catch (_e) {
-        const link = document.createElement("a");
-        link.href = activeUrl;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        playerStatusEl.textContent = `درخواست ذخیره (${fileName}) ارسال شد • مسیر: Downloads/RadioParsi`;
-      }
+      const link = document.createElement("a");
+      link.href = activeUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.download = "radio_parsi_stream.mp3";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      playerStatusEl.textContent = "درخواست ذخیره در پوشه Downloads ارسال شد";
     };
 
     searchInputEl.oninput = renderStations;
@@ -1188,29 +1113,21 @@
       renderStations();
     };
 
-    regionTabs.forEach((tab) => {
-      tab.onclick = () => {
-        regionTabs.forEach((t) => t.classList.remove("active"));
-        tab.classList.add("active");
-        regionFilter = tab.dataset.region || "all";
+    tabBtns.forEach((btn) => {
+      btn.onclick = () => {
+        tabBtns.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        regionFilter = btn.dataset.region || "all";
         renderStations();
       };
     });
 
     refreshBtn.onclick = () => {
-      loadApiStations(true);
+      loadApiStations();
     };
 
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) {
-        loadApiStations(false);
-      }
-    });
-
-    loadCachedStations();
     renderStations();
-    loadApiStations(false);
-    setInterval(() => loadApiStations(false), AUTO_SYNC_INTERVAL_MS);
+    loadApiStations();
   </script>
 </body>
 </html>
