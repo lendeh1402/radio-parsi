@@ -603,10 +603,13 @@
     </div>
   </footer>
 
-  <audio id="audioPlayer" preload="none"></audio>
+  <audio id="audioPlayer" preload="none" playsinline></audio>
 
   <script>
     const PROXY_BASE = "https://solitary-paper-0b54.nova-d993f2.workers.dev/?url=";
+
+    ["radio_parsi_cached_stations_v2", "radio_parsi_cached_stations_v3", "radio_parsi_cached_stations_v4", "radio_parsi_cached_stations_v5"]
+      .forEach((k) => { try { localStorage.removeItem(k); } catch (_e) {} });
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       const slugList = Array.isArray(slugs) ? slugs : [slugs];
@@ -643,13 +646,6 @@
       createIribStation("irib-namayesh", "رادیو نمایش", "IRIB Radio Namayesh", ["radionamayesh", "radio-namayesh"], "نمایش"),
       createIribStation("irib-goftogu", "رادیو گفتگو", "IRIB Radio Goftogu", ["radiogoftogoo", "radiogoftogu", "radio-goftogu"], "گفتگو,گفت‌وگو"),
       createIribStation("irib-saba", "رادیو صبا", "IRIB Radio Saba", ["radiosaba", "radio-saba"], "صبا"),
-      createIribStation("irib-serat", "رادیو صراط", "IRIB Radio Serat", ["radioserat", "radio-serat"], "صراط"),
-      createIribStation("irib-kish", "رادیو کیش", "IRIB Kish Radio", ["radiokish", "radio-kish"], "کیش,استانی"),
-      createIribStation("irib-alborz", "رادیو البرز", "IRIB Alborz Radio", ["radioalborz", "radio-alborz"], "البرز,استانی"),
-      createIribStation("irib-khorasan", "رادیو خراسان رضوی", "IRIB Khorasan Radio", ["radiokhorasan", "radio-khorasan", "radiokhorasanrazavi"], "مشهد,خراسان,استانی"),
-      createIribStation("irib-isfahan", "رادیو اصفهان", "IRIB Isfahan Radio", ["radioisfahan", "radio-isfahan"], "اصفهان,استانی"),
-      createIribStation("irib-fars", "رادیو فارس", "IRIB Fars Radio", ["radiofars", "radio-fars", "radioshiraz"], "شیراز,فارس,استانی"),
-      createIribStation("irib-azarbayjan", "رادیو آذربایجان شرقی", "IRIB Tabriz Radio", ["radiotabriz", "radio-tabriz", "radioazarbaijan"], "تبریز,آذربایجان,استانی"),
       {
         id: "golha-external",
         name: "Radio Golha | رادیو گلها",
@@ -678,6 +674,35 @@
       }
     ];
 
+    function isExcludedStation(station) {
+      const text = `${station.name || ""} ${station.country || ""} ${station.tags || ""}`.toLowerCase();
+      const blockedTerms = [
+        "امبدد", "embed",
+        "نواهنگ", "navahang",
+        "کامپوس", "campus",
+        "پارس تودی", "parstoday", "pars today",
+        "صراط", "serat",
+        "استانی", "kish", "کیش", "alborz", "البرز",
+        "khorasan", "خراسان", "مشهد",
+        "isfahan", "اصفهان",
+        "fars", "فارس", "شیراز",
+        "tabriz", "تبریز", "azarbaijan", "آذربایجان",
+        "mazandaran", "مازندران", "ساری",
+        "gilan", "گیلان", "رشت",
+        "kerman", "کرمان",
+        "yazd", "یزد"
+      ];
+      return blockedTerms.some((term) => text.includes(term));
+    }
+
+    function notifyNativeBackgroundState(title, isPlaying) {
+      try {
+        if (window.AndroidRadio && typeof window.AndroidRadio.onRadioStateChanged === "function") {
+          window.AndroidRadio.onRadioStateChanged(String(title || ""), Boolean(isPlaying));
+        }
+      } catch (_e) {}
+    }
+
     const audio = document.getElementById("audioPlayer");
     const stationsContainerEl = document.getElementById("stationsContainer");
     const stationCountEl = document.getElementById("stationCount");
@@ -696,7 +721,7 @@
     const downloadBtn = document.getElementById("downloadBtn");
     const statusDotEl = document.getElementById("statusDot");
 
-    let allStations = [...BASE_STATIONS];
+    let allStations = BASE_STATIONS.filter((s) => !isExcludedStation(s));
     let favorites = JSON.parse(localStorage.getItem("radio_parsi_favs") || "[]");
     let onlyFavorites = false;
     let regionFilter = "all";
@@ -785,6 +810,7 @@
       nowTitleEl.textContent = "هیچ شبکه‌ای انتخاب نشده است";
       playerStatusEl.textContent = "متوقف شد";
       setPlayingVisual(false, false);
+      notifyNativeBackgroundState("", false);
       renderStations();
     }
 
@@ -800,6 +826,7 @@
         nowTitleEl.textContent = station.name;
         playerStatusEl.textContent = `در حال پخش • ${serverLabel}`;
         setPlayingVisual(true, false);
+        notifyNativeBackgroundState(station.name, true);
         renderStations();
       }).catch(() => {
         if (token !== attemptToken) return;
@@ -816,6 +843,7 @@
         nowTitleEl.textContent = station.name;
         playerStatusEl.textContent = "پخش نشد؛ تغییر سرور یا شبکه دیگری را بزنید";
         setPlayingVisual(false, true);
+        notifyNativeBackgroundState(station.name, false);
         renderStations();
         return;
       }
@@ -862,6 +890,7 @@
             nowTitleEl.textContent = station.name;
             playerStatusEl.textContent = `در حال پخش • ${serverLabel}`;
             setPlayingVisual(true, false);
+            notifyNativeBackgroundState(station.name, true);
             renderStations();
           }).catch(() => {
             playDirectAudio(targetUrl, station, candidates, index, serverLabel, token);
@@ -885,11 +914,15 @@
       nowTitleEl.textContent = currentStation.name;
       playerStatusEl.textContent = `در حال پخش • ${serverLabel}`;
       setPlayingVisual(true, false);
+      notifyNativeBackgroundState(currentStation.name, true);
       renderStations();
     };
 
     audio.onpause = () => {
       setPlayingVisual(false, statusDotEl.classList.contains("error"));
+      if (currentStation) {
+        notifyNativeBackgroundState(currentStation.name, false);
+      }
       renderStations();
     };
 
@@ -897,6 +930,15 @@
       if (!currentStation) return;
       tryPlayCandidate(currentStation, currentCandidates, currentCandidateIndex + 1);
     };
+
+    // تلاش برای حفظ پخش هنگام تغییر وضعیت صفحه در صورت زنده بودن استریم
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && currentStation && !audio.src && currentCandidates[currentCandidateIndex]) {
+        tryPlayCandidate(currentStation, currentCandidates, currentCandidateIndex);
+      } else if (!document.hidden && currentStation && audio.paused && !statusDotEl.classList.contains("error")) {
+        audio.play().catch(() => {});
+      }
+    });
 
     function toggleFavorite(id) {
       if (favorites.includes(id)) {
@@ -911,6 +953,7 @@
     function getFilteredStations() {
       const q = searchInputEl.value.trim().toLowerCase();
       return allStations.filter((st) => {
+        if (isExcludedStation(st)) return false;
         if (onlyFavorites && !favorites.includes(st.id)) return false;
         if (regionFilter === "domestic" && !st.isDomestic) return false;
         if (regionFilter === "external" && st.isDomestic) return false;
@@ -1047,7 +1090,7 @@
               if (!streamUrl) return;
               if (!isPersianCandidate(item.name, item.tags, item.language)) return;
               const domestic = isDomesticUrl(streamUrl);
-              fetched.push({
+              const candidate = {
                 id: item.stationuuid || `rb-${idx}-${item.name}`,
                 name: (item.name || "شبکه رادیویی").trim(),
                 country: domestic ? "Iran" : (item.country || "International"),
@@ -1056,7 +1099,10 @@
                 isDomestic: domestic,
                 preferDirect: domestic,
                 urls: [streamUrl]
-              });
+              };
+              if (!isExcludedStation(candidate)) {
+                fetched.push(candidate);
+              }
             });
           }
         } catch (_e) {}
@@ -1072,7 +1118,7 @@
         }
       }
 
-      allStations = merged;
+      allStations = merged.filter((s) => !isExcludedStation(s));
       renderStations();
     }
 
