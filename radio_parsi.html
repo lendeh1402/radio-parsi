@@ -76,16 +76,22 @@
       gap: 10px;
     }
 
-    .brand-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: #64748b;
+    .app-icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.22));
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.22);
+      flex-shrink: 0;
     }
 
-    body.is-playing .brand-dot {
-      background: var(--accent);
-      box-shadow: 0 0 14px var(--accent), 0 0 24px rgba(56, 189, 248, 0.6);
+    body.is-playing .app-icon-box {
+      border-color: var(--cyan);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.5), 0 0 24px rgba(56, 189, 248, 0.35);
     }
 
     h1 {
@@ -534,7 +540,14 @@
   <header class="sticky-header" id="stickyHeader">
     <div class="app-bar">
       <div class="brand">
-        <span class="brand-dot"></span>
+        <div class="app-icon-box" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="9" width="2.6" height="6" rx="1.3" fill="#38bdf8"/>
+            <rect x="7.5" y="6" width="2.6" height="12" rx="1.3" fill="#10b981"/>
+            <rect x="12" y="4" width="2.6" height="16" rx="1.3" fill="#34d399"/>
+            <path d="M17.5 8.5L22 12L17.5 15.5V8.5Z" fill="#f8fafc"/>
+          </svg>
+        </div>
         <h1>رادیو پارسی</h1>
       </div>
       <div class="header-right">
@@ -656,7 +669,9 @@
         preferDirect: false,
         urls: [
           "https://stream.zeno.fm/persiannostalgia",
-          "https://stream.zeno.fm/persiantraditional"
+          "https://stream.zeno.fm/persiantraditional",
+          "https://stream.zeno.fm/0p9n6p8g6f8uv",
+          "https://stream.zeno.fm/golha"
         ]
       },
       {
@@ -669,7 +684,8 @@
         preferDirect: false,
         urls: [
           "https://voa-ingest.akamaized.net/hls/live/2033876/tvmashup/playlist.m3u8",
-          "https://stream.zeno.fm/voapersian"
+          "https://stream.zeno.fm/voapersian",
+          "https://voa-19.akamaized.net/hls/live/2033876/tvmashup/playlist.m3u8"
         ]
       }
     ];
@@ -677,6 +693,7 @@
     function isExcludedStation(station) {
       const text = `${station.name || ""} ${station.country || ""} ${station.tags || ""}`.toLowerCase();
       const blockedTerms = [
+        "al-bilad", "al bilad", "yaqoubi",
         "امبدد", "embed",
         "نواهنگ", "navahang",
         "کامپوس", "campus",
@@ -780,8 +797,8 @@
           candidates.push(cleanUrl);
           candidates.push(PROXY_BASE + encodeURIComponent(cleanUrl));
         } else {
-          candidates.push(PROXY_BASE + encodeURIComponent(cleanUrl));
           candidates.push(cleanUrl);
+          candidates.push(PROXY_BASE + encodeURIComponent(cleanUrl));
         }
       }
       return [...new Set(candidates)];
@@ -816,7 +833,9 @@
 
     function playDirectAudio(url, station, candidates, index, serverLabel, token) {
       if (token !== attemptToken) return;
+      destroyHls();
       audio.src = url;
+      audio.load();
       audio.play().then(() => {
         if (token !== attemptToken) return;
         if (playTimer) {
@@ -841,7 +860,7 @@
       if (!candidates || index >= candidates.length) {
         destroyHls();
         nowTitleEl.textContent = station.name;
-        playerStatusEl.textContent = "پخش نشد؛ تغییر سرور یا شبکه دیگری را بزنید";
+        playerStatusEl.textContent = "پخش نشد؛ دکمه تغییر سرور را بزنید یا شبکه دیگری انتخاب کنید";
         setPlayingVisual(false, true);
         notifyNativeBackgroundState(station.name, false);
         renderStations();
@@ -865,17 +884,21 @@
 
       playTimer = setTimeout(() => {
         if (token === attemptToken && currentStation && currentStation.id === station.id && audio.paused) {
-          tryPlayCandidate(station, candidates, index + 1);
+          if (targetUrl.includes(".m3u8")) {
+            playDirectAudio(targetUrl, station, candidates, index, serverLabel, token);
+          } else {
+            tryPlayCandidate(station, candidates, index + 1);
+          }
         }
-      }, 4500);
+      }, 4000);
 
       const isHls = targetUrl.includes(".m3u8");
       if (isHls && window.Hls && window.Hls.isSupported()) {
         hlsInstance = new window.Hls({
-          enableWorker: true,
+          enableWorker: false,
           lowLatencyMode: false,
-          manifestLoadingTimeOut: 4000,
-          levelLoadingTimeOut: 4000
+          manifestLoadingTimeOut: 3500,
+          levelLoadingTimeOut: 3500
         });
         hlsInstance.loadSource(targetUrl);
         hlsInstance.attachMedia(audio);
@@ -899,7 +922,6 @@
         hlsInstance.on(window.Hls.Events.ERROR, (_event, data) => {
           if (token !== attemptToken) return;
           if (data && data.fatal) {
-            destroyHls();
             playDirectAudio(targetUrl, station, candidates, index, serverLabel, token);
           }
         });
@@ -910,6 +932,10 @@
 
     audio.onplaying = () => {
       if (!currentStation) return;
+      if (playTimer) {
+        clearTimeout(playTimer);
+        playTimer = null;
+      }
       const serverLabel = `سرور ${currentCandidateIndex + 1} از ${currentCandidates.length}`;
       nowTitleEl.textContent = currentStation.name;
       playerStatusEl.textContent = `در حال پخش • ${serverLabel}`;
@@ -931,7 +957,6 @@
       tryPlayCandidate(currentStation, currentCandidates, currentCandidateIndex + 1);
     };
 
-    // تلاش برای حفظ پخش هنگام تغییر وضعیت صفحه در صورت زنده بودن استریم
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && currentStation && !audio.src && currentCandidates[currentCandidateIndex]) {
         tryPlayCandidate(currentStation, currentCandidates, currentCandidateIndex);
