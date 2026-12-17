@@ -165,7 +165,7 @@
     }
 
     .drawer {
-      max-height: 240px;
+      max-height: 250px;
       opacity: 1;
       overflow: hidden;
       margin-top: 10px;
@@ -177,6 +177,12 @@
       opacity: 0;
       margin-top: 0;
       pointer-events: none;
+    }
+
+    .sync-note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
     }
 
     .controls-row {
@@ -217,6 +223,11 @@
       color: #052016;
       border-color: var(--accent);
       font-weight: 700;
+    }
+
+    .filter-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
     }
 
     .tabs-row {
@@ -572,12 +583,13 @@
     </div>
 
     <div class="drawer" id="drawer">
+      <div class="sync-note" id="syncNote">بروزرسانی زنده از فهرست شبکه‌های فارسی</div>
       <div class="controls-row">
         <input
           type="text"
           id="searchInput"
           class="search-input"
-          placeholder="جستجو (ایران، جوان، پیام، گفتگو، گلها، آمریکا...)"
+          placeholder="جستجو (ایران، جوان، گفتگو، گلها، آمریکا، ایران LA...)"
         />
         <button id="favFilterBtn" class="filter-btn" type="button">علاقه‌مندی‌ها</button>
         <button id="refreshBtn" class="filter-btn active" type="button">بروزرسانی</button>
@@ -660,6 +672,45 @@
       createIribStation("irib-goftogu", "رادیو گفتگو", "IRIB Radio Goftogu", ["radiogoftogoo", "radiogoftogu", "radio-goftogu"], "گفتگو,گفت‌وگو"),
       createIribStation("irib-saba", "رادیو صبا", "IRIB Radio Saba", ["radiosaba", "radio-saba"], "صبا"),
       {
+        id: "radio-iran-la",
+        name: "Radio Iran LA | رادیو ایران لس‌آنجلس",
+        country: "USA • Los Angeles",
+        tags: "iran la,los angeles,رادیو ایران لس آنجلس,persian",
+        badge: "خارجی",
+        isDomestic: false,
+        preferDirect: false,
+        urls: [
+          "https://stream.zeno.fm/radioiranla",
+          "https://stream.zeno.fm/iranla"
+        ]
+      },
+      {
+        id: "radio-hamseda",
+        name: "Radio Hamseda | رادیو همصدا",
+        country: "Canada • Ottawa",
+        tags: "hamseda,همصدا,ottawa,persian,pop,culture",
+        badge: "خارجی",
+        isDomestic: false,
+        preferDirect: false,
+        urls: [
+          "https://stream.zeno.fm/radiohamseda",
+          "https://stream.zeno.fm/hamseda"
+        ]
+      },
+      {
+        id: "radio-darvish",
+        name: "Radio Darvish | رادیو درویش",
+        country: "International • Persian Traditional",
+        tags: "darvish,درویش,موسیقی سنتی,persian traditional",
+        badge: "خارجی",
+        isDomestic: false,
+        preferDirect: false,
+        urls: [
+          "https://stream.zeno.fm/radiodarvish",
+          "https://stream.zeno.fm/persiantraditional"
+        ]
+      },
+      {
         id: "golha-external",
         name: "Radio Golha | رادیو گلها",
         country: "International • Persian Classical",
@@ -683,9 +734,9 @@
         isDomestic: false,
         preferDirect: false,
         urls: [
+          "https://voa-ingest.akamaized.net/hls/live/2033876/tvmc07/playlist.m3u8",
           "https://voa-ingest.akamaized.net/hls/live/2033876/tvmashup/playlist.m3u8",
-          "https://stream.zeno.fm/voapersian",
-          "https://voa-19.akamaized.net/hls/live/2033876/tvmashup/playlist.m3u8"
+          "https://stream.zeno.fm/voapersian"
         ]
       }
     ];
@@ -723,6 +774,7 @@
     const audio = document.getElementById("audioPlayer");
     const stationsContainerEl = document.getElementById("stationsContainer");
     const stationCountEl = document.getElementById("stationCount");
+    const syncNoteEl = document.getElementById("syncNote");
     const drawerToggleBtn = document.getElementById("drawerToggleBtn");
     const drawerEl = document.getElementById("drawer");
     const searchInputEl = document.getElementById("searchInput");
@@ -744,6 +796,7 @@
     let regionFilter = "all";
     let isFolded = false;
     let manualToggle = false;
+    let isRefreshing = false;
     let currentStation = null;
     let currentCandidates = [];
     let currentCandidateIndex = 0;
@@ -1097,17 +1150,30 @@
       return /[\u0600-\u06FF]/.test(name || "") || text.includes("persian") || text.includes("farsi");
     }
 
-    async function loadApiStations() {
+    async function loadApiStations(isManual = false) {
+      if (isRefreshing) return;
+      isRefreshing = true;
+
+      const prevCount = allStations.length;
+      if (isManual) {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = "در حال بروزرسانی...";
+        syncNoteEl.textContent = "در حال جستجو و همگام‌سازی لیست شبکه‌های فارسی...";
+      }
+
       const endpoints = [
         "https://de1.api.radio-browser.info/json/stations/bylanguage/persian?limit=150&hidebroken=true",
         "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=150&hidebroken=true"
       ];
 
       const fetched = [];
+      let reachableServers = 0;
+
       for (const ep of endpoints) {
         try {
           const res = await fetch(ep);
           if (!res.ok) continue;
+          reachableServers++;
           const data = await res.json();
           if (Array.isArray(data)) {
             data.forEach((item, idx) => {
@@ -1145,6 +1211,22 @@
 
       allStations = merged.filter((s) => !isExcludedStation(s));
       renderStations();
+
+      const nowStr = new Date().toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
+      const diff = allStations.length - prevCount;
+      if (reachableServers === 0) {
+        syncNoteEl.textContent = `اتصال به سرور بروزرسانی برقرار نشد (${nowStr}) • لیست پایه فعال است`;
+      } else if (diff > 0) {
+        syncNoteEl.textContent = `بروزرسانی انجام شد (${nowStr}) • ${diff} شبکه جدید اضافه شد`;
+      } else {
+        syncNoteEl.textContent = `بروزرسانی انجام شد (${nowStr}) • ${allStations.length} شبکه آماده است`;
+      }
+
+      if (isManual) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "بروزرسانی";
+      }
+      isRefreshing = false;
     }
 
     stopBtn.onclick = stopPlayback;
@@ -1194,11 +1276,11 @@
     });
 
     refreshBtn.onclick = () => {
-      loadApiStations();
+      loadApiStations(true);
     };
 
     renderStations();
-    loadApiStations();
+    loadApiStations(false);
   </script>
 </body>
 </html>
