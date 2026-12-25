@@ -1,1 +1,131 @@
+package com.example.radioparsi
 
+import android.Manifest
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.Build
+import android.os.Bundle
+import android.os.IBinder
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONArray
+
+class MainActivity : AppCompatActivity(), RadioExoService.PlaybackListener {
+
+    private lateinit var webView: WebView
+    private var radioService: RadioExoService? = null
+    private var isBound = false
+    private var pendingPlay: (() -> Unit)? = null
+
+    private val notifLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            val binder = service as RadioExoService.LocalBinder
+            radioService = binder.getService()
+            radioService?.setListener(this@MainActivity)
+            isBound = true
+            pendingPlay?.invoke()
+            pendingPlay = null
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            radioService?.setListener(null)
+            radioService = null
+            isBound = false
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        webView = WebView(this)
+        setContentView(webView)
+        configureWebView(webView)
+
+        val intent = Intent(this, RadioExoService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+        bindService(intent, connection, Context.BIND_AUTO_CREATE)
+
+        webView.loadUrl("file:///android_asset/radio_parsi.html")
+    }
+
+    private fun configureWebView(view: WebView) {
+        view.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            cacheMode = WebSettings.LOAD_DEFAULT
+        }
+        view.webViewClient = WebViewClient()
+        view.webChromeClient = WebChromeClient()
+        view.addJavascriptInterface(ExoBridge(), "AndroidExo")
+    }
+
+    override fun onStateChanged(title: String, state: String, isPlaying: Boolean, isError: Boolean) {
+        runOnUiThread {
+            val safeTitle = title.replace("'", "\\'")
+            val safeState = state.replace("'", "\\'")
+            webView.evaluateJavascript(
+                "window.onNativeExoState && window.onNativeExoState('$safeTitle','$safeState',$isPlaying,$isError);",
+                null
+            )
+        }
+    }
+
+    override fun onDestroy() {
+        radioService?.stopRadio()
+        if (isBound) {
+            unbindService(connection)
+            isBound = false
+        }
+        webView.destroy()
+        super.onDestroy()
+    }
+
+    inner class ExoBridge {
+        @JavascriptInterface
+        fun playUrls(title: String, urlsJson: String, startIndex: Int) {
+            val list = mutableListOf<String>()
+            try {
+                val arr = JSONArray(urlsJson)
+                for (i in 0 until arr.length()) {
+                    val u = arr.optString(i, "")
+                    if (u.isNotBlank()) list.add(u)
+                }
+            } catch (_: Exception) {}
+
+            runOnUiThread {
+                val action = { radioService?.playCandidates(title, list, startIndex) }
+                if (isBound && radioService != null) action() else pendingPlay = action
+            }
+        }
+
+        @JavascriptInterface
+        fun switchServer() {
+            runOnUiThread { radioService?.switchServer() }
+        }
+
+        @JavascriptInterface
+        fun stop() {
+            runOnUiThread { radioService?.stopRadio() }
+        }
+    }
+}
