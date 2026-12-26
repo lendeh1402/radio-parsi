@@ -765,11 +765,19 @@
 
     function notifyNativeBackgroundState(title, isPlaying) {
       try {
-        if (window.AndroidRadio && typeof window.AndroidRadio.onRadioStateChanged === "function") {
-          window.AndroidRadio.onRadioStateChanged(String(title || ""), Boolean(isPlaying));
+        if (window.AndroidExo && typeof window.AndroidExo.onWebStateChanged === "function") {
+          window.AndroidExo.onWebStateChanged(String(title || ""), Boolean(isPlaying));
         }
       } catch (_e) {}
     }
+
+    window.onNativeExoState = function(title, state, isPlaying, isError) {
+      nativeIsPlaying = Boolean(isPlaying);
+      if (title) nowTitleEl.textContent = title;
+      playerStatusEl.textContent = String(state || (isPlaying ? "در حال پخش" : "متوقف"));
+      setPlayingVisual(Boolean(isPlaying), Boolean(isError));
+      renderStations();
+    };
 
     const audio = document.getElementById("audioPlayer");
     const stationsContainerEl = document.getElementById("stationsContainer");
@@ -803,6 +811,7 @@
     let hlsInstance = null;
     let playTimer = null;
     let attemptToken = 0;
+    let nativeIsPlaying = false;
 
     function setFolded(state) {
       isFolded = state;
@@ -870,6 +879,8 @@
 
     function stopPlayback() {
       attemptToken++;
+      try { if (window.AndroidExo) window.AndroidExo.stop(); } catch (_e) {}
+      nativeIsPlaying = false;
       destroyHls();
       audio.pause();
       audio.removeAttribute("src");
@@ -923,6 +934,22 @@
       currentStation = station;
       currentCandidates = candidates;
       currentCandidateIndex = index;
+
+      // Native Android playback: ExoPlayer handles background audio and HLS.
+      if (window.AndroidExo && typeof window.AndroidExo.playUrls === "function") {
+        nativeIsPlaying = false;
+        nowTitleEl.textContent = station.name;
+        playerStatusEl.textContent = "در حال اتصال به پخش‌کننده اندروید...";
+        setPlayingVisual(false, false);
+        renderStations();
+        try {
+          window.AndroidExo.playUrls(station.name, JSON.stringify(currentCandidates), index);
+        } catch (_e) {
+          playerStatusEl.textContent = "ارتباط با پخش‌کننده برقرار نشد";
+          setPlayingVisual(false, true);
+        }
+        return;
+      }
 
       const targetUrl = candidates[index];
       const serverLabel = `سرور ${index + 1} از ${candidates.length}`;
@@ -1045,7 +1072,7 @@
       const isCurrent = currentStation && currentStation.id === st.id;
       const isFav = favorites.includes(st.id);
       const hasError = isCurrent && statusDotEl.classList.contains("error");
-      const isActuallyPlaying = isCurrent && !hasError && !audio.paused;
+      const isActuallyPlaying = isCurrent && !hasError && (window.AndroidExo ? nativeIsPlaying : !audio.paused);
 
       const card = document.createElement("div");
       card.className = `station-card ${isActuallyPlaying ? "playing" : ""}`;
@@ -1233,6 +1260,10 @@
 
     switchServerBtn.onclick = () => {
       if (!currentStation || currentCandidates.length === 0) return;
+      if (window.AndroidExo && typeof window.AndroidExo.switchServer === "function") {
+        window.AndroidExo.switchServer();
+        return;
+      }
       const nextIdx = (currentCandidateIndex + 1) % currentCandidates.length;
       tryPlayCandidate(currentStation, currentCandidates, nextIdx);
     };
