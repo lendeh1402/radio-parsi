@@ -9,6 +9,8 @@ import android.content.Intent
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -31,6 +33,13 @@ class RadioPlaybackService : Service() {
     private var currentIndex = 0
     private var stationTitle = ""
     private var lastError = false
+    private val timeoutHandler = Handler(Looper.getMainLooper())
+    private var candidateTimeout: Runnable? = null
+
+    private fun cancelCandidateTimeout() {
+        candidateTimeout?.let { timeoutHandler.removeCallbacks(it) }
+        candidateTimeout = null
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -39,6 +48,7 @@ class RadioPlaybackService : Service() {
             exo.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (isPlaying) {
+                        cancelCandidateTimeout()
                         lastError = false
                         publish("در حال پخش", true, false)
                         updateNotification()
@@ -47,6 +57,7 @@ class RadioPlaybackService : Service() {
                     }
                 }
                 override fun onPlayerError(error: PlaybackException) {
+                    cancelCandidateTimeout()
                     playNextCandidate()
                 }
             })
@@ -86,7 +97,14 @@ class RadioPlaybackService : Service() {
             return
         }
         val url = candidates[currentIndex]
+        cancelCandidateTimeout()
         publish("در حال اتصال • سرور ${currentIndex + 1} از ${candidates.size}", false, false)
+        val timedIndex = currentIndex
+        candidateTimeout = Runnable {
+            if (player?.isPlaying != true && currentIndex == timedIndex) {
+                playNextCandidate()
+            }
+        }.also { timeoutHandler.postDelayed(it, CANDIDATE_TIMEOUT_MS) }
         exo.stop()
         exo.clearMediaItems()
         exo.setMediaItem(MediaItem.fromUri(url))
@@ -95,6 +113,7 @@ class RadioPlaybackService : Service() {
     }
 
     private fun playNextCandidate() {
+        cancelCandidateTimeout()
         currentIndex++
         if (currentIndex < candidates.size) {
             playCurrent()
@@ -116,6 +135,7 @@ class RadioPlaybackService : Service() {
     }
 
     fun stopRadio() {
+        cancelCandidateTimeout()
         player?.stop()
         player?.clearMediaItems()
         lastError = false
@@ -164,5 +184,6 @@ class RadioPlaybackService : Service() {
     companion object {
         private const val CHANNEL_ID = "radio_parsi_playback"
         private const val NOTIFICATION_ID = 2401
+        private const val CANDIDATE_TIMEOUT_MS = 12000L
     }
 }
