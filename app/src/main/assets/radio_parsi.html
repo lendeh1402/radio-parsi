@@ -663,6 +663,8 @@
           urls.push("https://ncdn.telewebion.ir/radioiran/live/playlist.m3u8");
         } else if (id === "irib-javan") {
           urls.push("https://ncdn.telewebion.ir/radiojavan/live/playlist.m3u8");
+        } else if (id === "irib-payam") {
+          urls.push("https://ncdn.telewebion.ir/radiopayam/live/playlist.m3u8");
         }
         for (const host of stream.hosts) {
           urls.push(`http://${host}:1935/liveedge/${stream.irib}/playlist.m3u8`);
