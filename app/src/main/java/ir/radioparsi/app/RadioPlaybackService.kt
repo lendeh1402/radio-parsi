@@ -1,0 +1,168 @@
+package ir.radioparsi.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.os.Binder
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+
+class RadioPlaybackService : Service() {
+    interface PlaybackListener {
+        fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean)
+    }
+
+    inner class LocalBinder : Binder() {
+        fun getService(): RadioPlaybackService = this@RadioPlaybackService
+    }
+
+    private val binder = LocalBinder()
+    private var player: ExoPlayer? = null
+    private var listener: PlaybackListener? = null
+    private var candidates: List<String> = emptyList()
+    private var currentIndex = 0
+    private var stationTitle = ""
+    private var lastError = false
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+        player = ExoPlayer.Builder(this).build().also { exo ->
+            exo.addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) {
+                        lastError = false
+                        publish("در حال پخش", true, false)
+                        updateNotification()
+                    } else if (exo.playbackState == Player.STATE_ENDED) {
+                        publish("پخش به پایان رسید", false, false)
+                    }
+                }
+                override fun onPlayerError(error: PlaybackException) {
+                    playNextCandidate()
+                }
+            })
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder = binder
+
+    fun setListener(value: PlaybackListener?) {
+        listener = value
+        if (value != null && stationTitle.isNotBlank()) {
+            val playing = player?.isPlaying == true
+            value.onStateChanged(stationTitle, if (playing) "در حال پخش" else "در حال اتصال", playing, lastError)
+        }
+    }
+
+    fun playCandidates(title: String, urls: List<String>, startIndex: Int) {
+        stationTitle = title
+        candidates = urls
+        currentIndex = startIndex.coerceAtLeast(0)
+        lastError = false
+        if (candidates.isEmpty() || currentIndex >= candidates.size) {
+            lastError = true
+            publish("نشانی پخش معتبر پیدا نشد", false, true)
+            return
+        }
+        startForeground(NOTIFICATION_ID, buildNotification())
+        playCurrent()
+    }
+
+    private fun playCurrent() {
+        val exo = player ?: return
+        if (currentIndex !in candidates.indices) {
+            lastError = true
+            publish("پخش این شبکه ممکن نشد؛ سرور دیگری را امتحان کنید", false, true)
+            stopForeground(true)
+            return
+        }
+        val url = candidates[currentIndex]
+        publish("در حال اتصال • سرور ${currentIndex + 1} از ${candidates.size}", false, false)
+        exo.stop()
+        exo.clearMediaItems()
+        exo.setMediaItem(MediaItem.fromUri(url))
+        exo.prepare()
+        exo.playWhenReady = true
+    }
+
+    private fun playNextCandidate() {
+        currentIndex++
+        if (currentIndex < candidates.size) {
+            playCurrent()
+        } else {
+            lastError = true
+            publish("اتصال ناموفق بود؛ سرور را تغییر دهید", false, true)
+            stopForeground(true)
+        }
+    }
+
+    fun switchServer() {
+        if (candidates.isEmpty()) return
+        currentIndex = (currentIndex + 1) % candidates.size
+        lastError = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
+        playCurrent()
+    }
+
+    fun stopRadio() {
+        player?.stop()
+        player?.clearMediaItems()
+        lastError = false
+        publish("پخش متوقف شد", false, false)
+        stopForeground(true)
+        stopSelf()
+    }
+
+    private fun publish(state: String, playing: Boolean, error: Boolean) {
+        listener?.onStateChanged(stationTitle, state, playing, error)
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, "پخش رادیو", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val openIntent = Intent(this, MainActivity::class.java)
+        val pending = PendingIntent.getActivity(
+            this, 0, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("رادیو پارسی")
+            .setContentText(if (stationTitle.isBlank()) "پخش رادیو" else stationTitle)
+            .setContentIntent(pending)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+    }
+
+    private fun updateNotification() {
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+    }
+
+    override fun onDestroy() {
+        player?.release()
+        player = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "radio_parsi_playback"
+        private const val NOTIFICATION_ID = 2401
+    }
+}
