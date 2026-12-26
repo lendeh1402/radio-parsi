@@ -52,13 +52,14 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            cacheMode = WebSettings.LOAD_DEFAULT
+            cacheMode = WebSettings.LOAD_NO_CACHE
         }
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(ExoBridge(), "AndroidExo")
         bindService(Intent(this, RadioPlaybackService::class.java), connection, Context.BIND_AUTO_CREATE)
-        webView.loadUrl("file:///android_asset/radio_parsi.html")
+        webView.clearCache(true)
+        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.3.1")
     }
 
     override fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean) {
