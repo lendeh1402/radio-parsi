@@ -640,9 +640,13 @@
       const slugList = Array.isArray(slugs) ? slugs : [slugs];
       const urls = [];
       for (const s of slugList) {
+        // Prefer the known IRIB liveedge HLS endpoints; try both CDN nodes before legacy paths.
+        urls.push(`http://s1.cdn1.iranseda.ir:1935/liveedge/${s}/playlist.m3u8`);
+        urls.push(`http://s0.cdn1.iranseda.ir:1935/liveedge/${s}/playlist.m3u8`);
+        urls.push(`https://s1.cdn1.iranseda.ir/liveedge/${s}/playlist.m3u8`);
+        urls.push(`https://s0.cdn1.iranseda.ir/liveedge/${s}/playlist.m3u8`);
         urls.push(`https://s1.cdn.iranseda.ir/live/${s}/playlist.m3u8`);
         urls.push(`http://s1.cdn.iranseda.ir/live/${s}/playlist.m3u8`);
-        urls.push(`http://s1.cdn1.iranseda.ir:1935/liveedge/${s}/playlist.m3u8`);
       }
       return {
         id,
@@ -680,6 +684,7 @@
         isDomestic: false,
         preferDirect: false,
         urls: [
+          "https://stream.zeno.fm/wyth8w2r3heuv",
           "https://stream.zeno.fm/radioiranla",
           "https://stream.zeno.fm/iranla"
         ]
