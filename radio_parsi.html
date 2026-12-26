@@ -657,6 +657,11 @@
       const stream = streams[id];
       const urls = [];
       if (stream) {
+        // Telewebion ncdn endpoint resolved on the user's carrier test;
+        // put it first for Radio Iran, then retain existing fallbacks.
+        if (id === "irib-iran") {
+          urls.push("https://ncdn.telewebion.ir/radioiran/live/playlist.m3u8");
+        }
         for (const host of stream.hosts) {
           urls.push(`http://${host}:1935/liveedge/${stream.irib}/playlist.m3u8`);
         }
