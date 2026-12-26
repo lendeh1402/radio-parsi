@@ -991,12 +991,22 @@
       } catch (_e) {}
     }
 
-    window.onNativeExoState = function(title, state, isPlaying, isError) {
+    window.onNativeExoState = function(title, state, isPlaying, isError, serverIndex, serverCount) {
       nativeIsPlaying = Boolean(isPlaying);
       if (title) nowTitleEl.textContent = title;
-      playerStatusEl.textContent = String(state || (isPlaying ? "در حال پخش" : "متوقف"));
+      if (Number.isInteger(serverIndex) && serverIndex >= 0) currentCandidateIndex = serverIndex;
+      if (Number.isInteger(serverCount) && serverCount > 0) {
+        playerStatusEl.textContent = String(state || (isPlaying ? "در حال پخش" : "متوقف")) +
+          " • سرور " + (currentCandidateIndex + 1) + " از " + serverCount;
+      } else {
+        playerStatusEl.textContent = String(state || (isPlaying ? "در حال پخش" : "متوقف"));
+      }
       setPlayingVisual(Boolean(isPlaying), Boolean(isError));
       renderStations();
+    };
+
+    window.onNativeDownloadResult = function(success, message) {
+      playerStatusEl.textContent = String(message || (success ? "دانلود به Downloads اضافه شد" : "دانلود انجام نشد"));
     };
 
     const audio = document.getElementById("audioPlayer");
@@ -1554,24 +1564,21 @@
     };
 
     downloadBtn.onclick = () => {
-      const activeUrl = audio.currentSrc || (currentCandidates && currentCandidates[currentCandidateIndex]);
-      if (!activeUrl) {
+      const activeUrl = currentCandidates && currentCandidates[currentCandidateIndex];
+      if (!activeUrl || !currentStation) {
         playerStatusEl.textContent = "ابتدا یک شبکه را انتخاب کنید";
         return;
       }
-      if (activeUrl.includes(".m3u8")) {
-        playerStatusEl.textContent = "استریم زنده HLS دانلود مستقیم فایل ندارد";
+      if (/\\.m3u8(?:$|[?#])/i.test(activeUrl)) {
+        playerStatusEl.textContent = "این شبکه پخش زنده HLS است؛ ذخیرهٔ کامل آن به قابلیت ضبط جداگانه نیاز دارد";
         return;
       }
-      const link = document.createElement("a");
-      link.href = activeUrl;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.download = "radio_parsi_stream.mp3";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      playerStatusEl.textContent = "درخواست ذخیره در پوشه Downloads ارسال شد";
+      if (window.AndroidExo && typeof window.AndroidExo.downloadFile === "function") {
+        playerStatusEl.textContent = "در حال بررسی امکان دانلود فایل صوتی...";
+        window.AndroidExo.downloadFile(activeUrl, currentStation.name);
+        return;
+      }
+      playerStatusEl.textContent = "دانلود مستقیم فقط در نسخهٔ اندروید پشتیبانی می‌شود";
     };
 
     searchInputEl.oninput = renderStations;
