@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 13
-        versionName '1.2.4' // add Telewebion fallback candidates for domestic stations
+        versionCode 14
+        versionName '1.2.5' // fix Radio Goftogo stream source
     }
 
     signingConfigs {
