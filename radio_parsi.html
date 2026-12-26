@@ -994,7 +994,7 @@
     window.onNativeExoState = function(title, state, isPlaying, isError, serverIndex, serverCount) {
       nativeIsPlaying = Boolean(isPlaying);
       if (title) nowTitleEl.textContent = title;
-      if (Number.isInteger(serverIndex) && serverIndex >= 0) currentCandidateIndex = serverIndex;
+      if (Number.isInteger(serverIndex) && serverIndex >= 0 && serverIndex < serverCount) currentCandidateIndex = serverIndex;
       if (Number.isInteger(serverCount) && serverCount > 0) {
         playerStatusEl.textContent = String(state || (isPlaying ? "در حال پخش" : "متوقف")) +
           " • سرور " + (currentCandidateIndex + 1) + " از " + serverCount;
