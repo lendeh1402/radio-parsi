@@ -635,7 +635,7 @@
 
     // Keep previously discovered stations between launches. A failed directory
     // request must never shrink the user's station list.
-    const STATION_CACHE_KEY = "radio_parsi_station_cache_v6";
+    const STATION_CACHE_KEY = "radio_parsi_station_cache_v7";
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       // Multiple published IRIB stream families. Keep the primary CDN first,
@@ -936,25 +936,25 @@
     ];
 
     function isExcludedStation(station) {
-      const text = `${station.name || ""} ${station.country || ""} ${station.tags || ""}`.toLowerCase();
+      // Match complete words/phrases only. Substring matching "fars" also
+      // matched "farsi", hiding almost every Persian-language station.
+      const normalize = (value) => String(value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\\u0600-\\u06FF]+/g, " ")
+        .trim()
+        .replace(/\\s+/g, " ");
+      const text = " " + normalize(`${station.name || ""} ${station.country || ""} ${station.tags || ""}`) + " ";
       const blockedTerms = [
-        "al-bilad", "al bilad", "yaqoubi",
-        "امبدد", "embed",
-        "نواهنگ", "navahang",
-        "کامپوس", "campus",
-        "پارس تودی", "parstoday", "pars today",
-        "صراط", "serat",
+        "al bilad", "yaqoubi", "امبدد", "embed",
+        "نواهنگ", "navahang", "کامپوس", "campus",
+        "پارس تودی", "parstoday", "pars today", "صراط", "serat",
         "استانی", "kish", "کیش", "alborz", "البرز",
-        "khorasan", "خراسان", "مشهد",
-        "isfahan", "اصفهان",
-        "fars", "فارس", "شیراز",
-        "tabriz", "تبریز", "azarbaijan", "آذربایجان",
-        "mazandaran", "مازندران", "ساری",
-        "gilan", "گیلان", "رشت",
-        "kerman", "کرمان",
-        "yazd", "یزد"
+        "khorasan", "خراسان", "مشهد", "isfahan", "اصفهان",
+        "fars", "فارس", "شیراز", "tabriz", "تبریز",
+        "azarbaijan", "آذربایجان", "mazandaran", "مازندران", "ساری",
+        "gilan", "گیلان", "رشت", "kerman", "کرمان", "yazd", "یزد"
       ];
-      return blockedTerms.some((term) => text.includes(term));
+      return blockedTerms.some((term) => text.includes(" " + normalize(term) + " "));
     }
 
     function notifyNativeBackgroundState(title, isPlaying) {
