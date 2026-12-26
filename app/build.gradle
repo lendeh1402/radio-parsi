@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 23
-        versionName '1.3.4' // force fresh local radio station list
+        versionCode 24
+        versionName '1.3.5' // force fresh local radio station list
     }
 
     signingConfigs {
