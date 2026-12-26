@@ -182,10 +182,12 @@ class RadioPlaybackService : Service() {
             when (val current = cause) {
                 is HttpDataSource.InvalidResponseCodeException -> return "پاسخ HTTP " + current.responseCode
                 is UnknownHostException -> {
+                    val ownDetail = current.message?.take(300).orEmpty()
                     val dnsCause = current.cause
-                    val detail = dnsCause?.javaClass?.simpleName +
-                        (dnsCause?.message?.let { ": " + it.take(90) } ?: "")
-                    return if (dnsCause != null) "خطای DNS رمزگذاری‌شده • " + detail
+                    val causeDetail = dnsCause?.javaClass?.simpleName +
+                        (dnsCause?.message?.let { ": " + it.take(80) } ?: "")
+                    val detail = listOf(ownDetail, causeDetail).filter { it.isNotBlank() }.joinToString(" • ")
+                    return if (detail.isNotBlank()) "گزارش تشخیصی DNS • " + detail
                     else "خطای DNS؛ سرور پیدا نشد"
                 }
                 is SocketTimeoutException -> return "پایان مهلت پاسخ سرور"
