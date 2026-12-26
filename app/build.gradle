@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 17
-        versionName '1.2.8' // add verified Persian diaspora radio streams
+        versionCode 18
+        versionName '1.2.9' // expand Persian diaspora station directory
     }
 
     signingConfigs {
