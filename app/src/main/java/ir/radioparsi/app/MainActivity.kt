@@ -120,7 +120,7 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
                         setRequestProperty("User-Agent", "RadioParsi/1.4.2")
                     }
                     val code = connection.responseCode
-                    val length = connection.contentLengthLong
+                    val length = connection.contentLength.toLong()
                     val type = connection.contentType.orEmpty().lowercase()
                     if (code !in 200..299 || length <= 0L || length > 200L * 1024L * 1024L) {
                         throw IllegalStateException("این نشانی پخش زنده یا فایل قابل دانلودِ محدود نیست")
