@@ -28,6 +28,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Install Android 34 components
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
