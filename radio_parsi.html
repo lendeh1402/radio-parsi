@@ -637,27 +637,34 @@
       .forEach((k) => { try { localStorage.removeItem(k); } catch (_e) {} });
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
-      // Prefer exact station slugs for the IRIB CDN, then use Telewebion's
-      // HTTPS HLS mirror as a fallback for networks that cannot reach port 1935.
+      // Multiple published IRIB stream families. Keep the primary CDN first,
+      // then try the separate headend host and older live.irib.ir endpoints.
+      // These are direct URLs so HLS relative segment paths remain intact.
       const streams = {
-        "irib-iran":     { irib: "radio-iran",     telewebion: "radioiran",     hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"] },
-        "irib-javan":    { irib: "radio-javan",    telewebion: "radiojavan",    hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"] },
-        "irib-payam":    { irib: "radio-payam",    telewebion: "radiopayam",    hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"] },
-        "irib-ava":      { irib: "radio-avaa",     telewebion: "radioava",      hosts: ["s2.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
-        "irib-farhang":  { irib: "radio-farhang",  telewebion: "radiofarhang",  hosts: ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
-        "irib-tehran":   { irib: "radio-tehran",   telewebion: "radiotehran",   hosts: ["s1.cdn1.iranseda.ir", "s2.cdn1.iranseda.ir"] },
-        "irib-varzesh":  { irib: "radio-varzesh",  telewebion: "radiovarzesh",  hosts: ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
-        "irib-quran":    { irib: "radio-quran",    telewebion: "radioquran",    hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"] },
-        "irib-maaref":   { irib: "radio-maaref",   telewebion: "radiomaaref",   hosts: ["s4.cdn3.iranseda.ir", "s1.cdn1.iranseda.ir"] },
+        "irib-iran":     { irib: "radio-iran",     telewebion: "radioiran",     hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"], headend: "radio-Iran", legacy: "r-iran" },
+        "irib-javan":    { irib: "radio-javan",    telewebion: "radiojavan",    hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"], legacy: "r-javan" },
+        "irib-payam":    { irib: "radio-payam",    telewebion: "radiopayam",    hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"], headend: "radio-payam", legacy: "r-payam" },
+        "irib-ava":      { irib: "radio-avaa",     telewebion: "radioava",      hosts: ["s2.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"], headend: "radio-Ava", legacy: "r-ava" },
+        "irib-farhang":  { irib: "radio-farhang",  telewebion: "radiofarhang",  hosts: ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"], headend: "radio-farhang", legacy: "r-farhang" },
+        "irib-tehran":   { irib: "radio-tehran",   telewebion: "radiotehran",   hosts: ["s1.cdn1.iranseda.ir", "s2.cdn1.iranseda.ir"], legacy: "r-tehran" },
+        "irib-varzesh":  { irib: "radio-varzesh",  telewebion: "radiovarzesh",  hosts: ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"], legacy: "r-varzesh" },
+        "irib-quran":    { irib: "radio-quran",    telewebion: "radioquran",    hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"], headend: "radio-Quran" },
+        "irib-maaref":   { irib: "radio-maaref",   telewebion: "radiomaaref",   hosts: ["s4.cdn3.iranseda.ir", "s1.cdn1.iranseda.ir"], headend: "radio-Maaref" },
         "irib-eghtesad": { irib: "radio-eghtesad", telewebion: "radioeghtesad", hosts: ["s2.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
-        "irib-salamat":  { irib: "radio-salamat",  telewebion: "radiosalamat",  hosts: ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
-        "irib-namayesh": { irib: "radio-namayesh", telewebion: "radionamayesh", hosts: ["s1.cdn3.iranseda.ir", "s0.cdn1.iranseda.ir"] }
+        "irib-salamat":  { irib: "radio-salamat",  telewebion: "radiosalamat",  hosts: ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"], headend: "radio-Salamat" },
+        "irib-namayesh": { irib: "radio-namayesh", telewebion: "radionamayesh", hosts: ["s1.cdn3.iranseda.ir", "s0.cdn1.iranseda.ir"], legacy: "r-namayesh" }
       };
       const stream = streams[id];
       const urls = [];
       if (stream) {
         for (const host of stream.hosts) {
           urls.push(`http://${host}:1935/liveedge/${stream.irib}/playlist.m3u8`);
+        }
+        if (stream.headend) {
+          urls.push(`http://headend2.iranseda.ir/liveHLS/${stream.headend}.m3u8`);
+        }
+        if (stream.legacy) {
+          urls.push(`http://cdn1.live.irib.ir:1935/e-radio/${stream.legacy}.stream/playlist.m3u8`);
         }
         urls.push(`https://cdnw.telewebion.com/${stream.telewebion}/live/playlist.m3u8`);
       } else {
