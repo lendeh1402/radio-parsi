@@ -34,7 +34,18 @@ jobs:
       - name: Install Android 34 components
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Build debug APK
+      - name: Prepare permanent signing key
+        env:
+          RADIO_SIGNING_BUNDLE: ${{ secrets.RADIO_SIGNING_BUNDLE }}
+        run: |
+          test -n "$RADIO_SIGNING_BUNDLE" || { echo "Missing RADIO_SIGNING_BUNDLE repository secret"; exit 1; }
+          printf '%s' "$RADIO_SIGNING_BUNDLE" | base64 --decode > "$RUNNER_TEMP/radio-signing-bundle.zip"
+          mkdir -p "$RUNNER_TEMP/radio-signing"
+          unzip -q "$RUNNER_TEMP/radio-signing-bundle.zip" -d "$RUNNER_TEMP/radio-signing"
+          echo "RADIO_KEYSTORE_PATH=$RUNNER_TEMP/radio-signing/release.jks" >> "$GITHUB_ENV"
+          echo "RADIO_SIGNING_PROPERTIES=$RUNNER_TEMP/radio-signing/signing.properties" >> "$GITHUB_ENV"
+
+      - name: Build signed APK
         run: gradle --no-daemon assembleDebug
 
       - name: Upload installable APK
