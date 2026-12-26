@@ -42,6 +42,7 @@ class RadioPlaybackService : Service() {
     private var stationTitle = ""
     private var lastError = false
     private var lastFailureDetail = ""
+    private val failureReports = mutableListOf<String>()
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private var candidateTimeout: Runnable? = null
 
@@ -80,7 +81,8 @@ class RadioPlaybackService : Service() {
                     cancelCandidateTimeout()
                     val failedHost = Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host ?: "نامشخص"
                     lastFailureDetail = describePlaybackError(error)
-                    publish("سرور " + (currentIndex + 1) + " • " + failedHost + " • " + lastFailureDetail, false, false)
+                    failureReports.add("${currentIndex + 1}) $failedHost: $lastFailureDetail")
+                    publish("خطای سرور ${currentIndex + 1} از ${candidates.size}: $failedHost • $lastFailureDetail", false, false)
                     playNextCandidate()
                 }
             })
@@ -103,6 +105,7 @@ class RadioPlaybackService : Service() {
         currentIndex = startIndex.coerceAtLeast(0)
         lastError = false
         lastFailureDetail = ""
+        failureReports.clear()
         if (candidates.isEmpty() || currentIndex >= candidates.size) {
             lastError = true
             publish("نشانی پخش معتبر پیدا نشد", false, true)
@@ -127,6 +130,8 @@ class RadioPlaybackService : Service() {
         candidateTimeout = Runnable {
             if (player?.isPlaying != true && currentIndex == timedIndex) {
                 lastFailureDetail = "مهلت ۱۲ ثانیه‌ای اتصال تمام شد"
+                val timedHost = Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host ?: "نامشخص"
+                failureReports.add("${currentIndex + 1}) $timedHost: $lastFailureDetail")
                 playNextCandidate()
             }
         }.also { timeoutHandler.postDelayed(it, CANDIDATE_TIMEOUT_MS) }
@@ -144,7 +149,8 @@ class RadioPlaybackService : Service() {
             playCurrent()
         } else {
             lastError = true
-            publish(if (lastFailureDetail.isBlank()) "اتصال ناموفق بود؛ سرور را تغییر دهید" else "اتصال ناموفق؛ " + lastFailureDetail, false, true)
+            val report = failureReports.joinToString(" | ").take(420)
+            publish(if (report.isBlank()) "اتصال ناموفق بود؛ سرور را تغییر دهید" else "گزارش سرورها: " + report, false, true)
             stopForeground(true)
         }
     }
