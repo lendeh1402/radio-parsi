@@ -638,15 +638,34 @@
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       const slugList = Array.isArray(slugs) ? slugs : [slugs];
+      // Verified station-specific IRIB CDN origins. Keep the candidate list short:
+      // each failed URL costs time on slow mobile connections.
+      const verifiedOrigins = {
+        "irib-iran": ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"],
+        "irib-javan": ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"],
+        "irib-payam": ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"],
+        "irib-ava": ["s2.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"],
+        "irib-farhang": ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"],
+        "irib-tehran": ["s1.cdn1.iranseda.ir", "s2.cdn1.iranseda.ir"],
+        "irib-varzesh": ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"],
+        "irib-quran": ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"],
+        "irib-maaref": ["s4.cdn3.iranseda.ir", "s1.cdn1.iranseda.ir"],
+        "irib-eghtesad": ["s2.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"],
+        "irib-salamat": ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"],
+        "irib-namayesh": ["s1.cdn3.iranseda.ir", "s0.cdn1.iranseda.ir"]
+      };
+      const origins = verifiedOrigins[id];
       const urls = [];
-      for (const s of slugList) {
-        // Prefer the known IRIB liveedge HLS endpoints; try both CDN nodes before legacy paths.
-        urls.push(`http://s1.cdn1.iranseda.ir:1935/liveedge/${s}/playlist.m3u8`);
-        urls.push(`http://s0.cdn1.iranseda.ir:1935/liveedge/${s}/playlist.m3u8`);
-        urls.push(`https://s1.cdn1.iranseda.ir/liveedge/${s}/playlist.m3u8`);
-        urls.push(`https://s0.cdn1.iranseda.ir/liveedge/${s}/playlist.m3u8`);
-        urls.push(`https://s1.cdn.iranseda.ir/live/${s}/playlist.m3u8`);
-        urls.push(`http://s1.cdn.iranseda.ir/live/${s}/playlist.m3u8`);
+      if (origins) {
+        const primarySlug = slugList[0];
+        for (const host of origins) {
+          urls.push(`http://${host}:1935/liveedge/${primarySlug}/playlist.m3u8`);
+        }
+      } else {
+        for (const s of slugList) {
+          urls.push(`http://s1.cdn1.iranseda.ir:1935/liveedge/${s}/playlist.m3u8`);
+          urls.push(`http://s0.cdn1.iranseda.ir:1935/liveedge/${s}/playlist.m3u8`);
+        }
       }
       return {
         id,
@@ -860,9 +879,10 @@
       for (const rawUrl of rawUrls) {
         const cleanUrl = String(rawUrl).trim();
         if (!cleanUrl) continue;
-        if (station.preferDirect || isDomesticUrl(cleanUrl)) {
+        // IRIB HLS playlists contain relative media-segment paths; proxying only
+        // the playlist breaks those paths. Try the original stream URLs directly.
+        if (station.isDomestic || isDomesticUrl(cleanUrl)) {
           candidates.push(cleanUrl);
-          candidates.push(PROXY_BASE + encodeURIComponent(cleanUrl));
         } else {
           candidates.push(cleanUrl);
           candidates.push(PROXY_BASE + encodeURIComponent(cleanUrl));
