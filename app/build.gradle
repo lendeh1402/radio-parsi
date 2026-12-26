@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 9
-        versionName '1.2.0' // alternate IRIB streams; system DNS
+        versionCode 10
+        versionName '1.2.1' // test Telewebion ncdn for Radio Iran
     }
 
     signingConfigs {
