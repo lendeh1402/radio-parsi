@@ -652,19 +652,17 @@
         "irib-maaref":   { irib: "radio-maaref",   telewebion: "radiomaaref",   hosts: ["s4.cdn3.iranseda.ir", "s1.cdn1.iranseda.ir"], headend: "radio-Maaref" },
         "irib-eghtesad": { irib: "radio-eghtesad", telewebion: "radioeghtesad", hosts: ["s2.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
         "irib-salamat":  { irib: "radio-salamat",  telewebion: "radiosalamat",  hosts: ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"], headend: "radio-Salamat" },
-        "irib-namayesh": { irib: "radio-namayesh", telewebion: "radionamayesh", hosts: ["s1.cdn3.iranseda.ir", "s0.cdn1.iranseda.ir"], legacy: "r-namayesh" }
+        "irib-namayesh": { irib: "radio-namayesh", telewebion: "radionamayesh", hosts: ["s1.cdn3.iranseda.ir", "s0.cdn1.iranseda.ir"], legacy: "r-namayesh" },
+        "irib-goftogu":  { irib: "radio-goftogu",  telewebion: "radiogoftogoo", hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"] },
+        "irib-saba":     { irib: "radio-saba",     telewebion: "radiosaba",     hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"] }
       };
       const stream = streams[id];
       const urls = [];
       if (stream) {
-        // Telewebion ncdn endpoint resolved on the user's carrier test;
-        // put it first for Radio Iran, then retain existing fallbacks.
-        if (id === "irib-iran") {
-          urls.push("https://ncdn.telewebion.ir/radioiran/live/playlist.m3u8");
-        } else if (id === "irib-javan") {
-          urls.push("https://ncdn.telewebion.ir/radiojavan/live/playlist.m3u8");
-        } else if (id === "irib-payam") {
-          urls.push("https://ncdn.telewebion.ir/radiopayam/live/playlist.m3u8");
+        // Telewebion ncdn candidates: verified on-device for Iran, Javan and Payam;
+        // added as a first-choice candidate for the remaining domestic stations too.
+        if (stream.telewebion) {
+          urls.push(`https://ncdn.telewebion.ir/${stream.telewebion}/live/playlist.m3u8`);
         }
         for (const host of stream.hosts) {
           urls.push(`http://${host}:1935/liveedge/${stream.irib}/playlist.m3u8`);
