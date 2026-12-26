@@ -637,41 +637,40 @@
       .forEach((k) => { try { localStorage.removeItem(k); } catch (_e) {} });
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
-      const slugList = Array.isArray(slugs) ? slugs : [slugs];
-      // Verified station-specific IRIB CDN origins. Keep the candidate list short:
-      // each failed URL costs time on slow mobile connections.
-      const verifiedOrigins = {
-        "irib-iran": ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"],
-        "irib-javan": ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"],
-        "irib-payam": ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"],
-        "irib-ava": ["s2.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"],
-        "irib-farhang": ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"],
-        "irib-tehran": ["s1.cdn1.iranseda.ir", "s2.cdn1.iranseda.ir"],
-        "irib-varzesh": ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"],
-        "irib-quran": ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"],
-        "irib-maaref": ["s4.cdn3.iranseda.ir", "s1.cdn1.iranseda.ir"],
-        "irib-eghtesad": ["s2.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"],
-        "irib-salamat": ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"],
-        "irib-namayesh": ["s1.cdn3.iranseda.ir", "s0.cdn1.iranseda.ir"]
+      // Prefer exact station slugs for the IRIB CDN, then use Telewebion's
+      // HTTPS HLS mirror as a fallback for networks that cannot reach port 1935.
+      const streams = {
+        "irib-iran":     { irib: "radio-iran",     telewebion: "radioiran",     hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"] },
+        "irib-javan":    { irib: "radio-javan",    telewebion: "radiojavan",    hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"] },
+        "irib-payam":    { irib: "radio-payam",    telewebion: "radiopayam",    hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"] },
+        "irib-ava":      { irib: "radio-avaa",     telewebion: "radioava",      hosts: ["s2.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
+        "irib-farhang":  { irib: "radio-farhang",  telewebion: "radiofarhang",  hosts: ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
+        "irib-tehran":   { irib: "radio-tehran",   telewebion: "radiotehran",   hosts: ["s1.cdn1.iranseda.ir", "s2.cdn1.iranseda.ir"] },
+        "irib-varzesh":  { irib: "radio-varzesh",  telewebion: "radiovarzesh",  hosts: ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
+        "irib-quran":    { irib: "radio-quran",    telewebion: "radioquran",    hosts: ["s1.cdn1.iranseda.ir", "s0.cdn1.iranseda.ir"] },
+        "irib-maaref":   { irib: "radio-maaref",   telewebion: "radiomaaref",   hosts: ["s4.cdn3.iranseda.ir", "s1.cdn1.iranseda.ir"] },
+        "irib-eghtesad": { irib: "radio-eghtesad", telewebion: "radioeghtesad", hosts: ["s2.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
+        "irib-salamat":  { irib: "radio-salamat",  telewebion: "radiosalamat",  hosts: ["s0.cdn1.iranseda.ir", "s1.cdn1.iranseda.ir"] },
+        "irib-namayesh": { irib: "radio-namayesh", telewebion: "radionamayesh", hosts: ["s1.cdn3.iranseda.ir", "s0.cdn1.iranseda.ir"] }
       };
-      const origins = verifiedOrigins[id];
+      const stream = streams[id];
       const urls = [];
-      if (origins) {
-        const primarySlug = slugList[0];
-        for (const host of origins) {
-          urls.push(`http://${host}:1935/liveedge/${primarySlug}/playlist.m3u8`);
+      if (stream) {
+        for (const host of stream.hosts) {
+          urls.push(`http://${host}:1935/liveedge/${stream.irib}/playlist.m3u8`);
         }
+        urls.push(`https://cdnw.telewebion.com/${stream.telewebion}/live/playlist.m3u8`);
       } else {
-        for (const s of slugList) {
-          urls.push(`http://s1.cdn1.iranseda.ir:1935/liveedge/${s}/playlist.m3u8`);
-          urls.push(`http://s0.cdn1.iranseda.ir:1935/liveedge/${s}/playlist.m3u8`);
+        const slugList = Array.isArray(slugs) ? slugs : [slugs];
+        for (const slug of slugList) {
+          urls.push(`http://s1.cdn1.iranseda.ir:1935/liveedge/${slug}/playlist.m3u8`);
         }
       }
       return {
         id,
         name: `${nameFa} | ${nameEn}`,
         country: "Iran",
-        tags: `iran,irib,${slugList.join(",")},${nameFa},persian,${tagsExtra || ""}`,
+        tags: `iran,irib,${(Array.isArray(slugs) ? slugs : [slugs]).join(",")},${nameFa},persian,${tagsExtra || ""}`,
         badge: "داخلی",
         isDomestic: true,
         preferDirect: true,
