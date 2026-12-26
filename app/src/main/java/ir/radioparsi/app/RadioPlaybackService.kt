@@ -11,6 +11,10 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Handler
 import android.os.Looper
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
+import androidx.media3.datasource.HttpDataSource
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -33,6 +37,7 @@ class RadioPlaybackService : Service() {
     private var currentIndex = 0
     private var stationTitle = ""
     private var lastError = false
+    private var lastFailureDetail = ""
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private var candidateTimeout: Runnable? = null
 
@@ -58,6 +63,8 @@ class RadioPlaybackService : Service() {
                 }
                 override fun onPlayerError(error: PlaybackException) {
                     cancelCandidateTimeout()
+                    lastFailureDetail = describePlaybackError(error)
+                    publish("خطای سرور " + (currentIndex + 1) + ": " + lastFailureDetail, false, false)
                     playNextCandidate()
                 }
             })
@@ -79,6 +86,7 @@ class RadioPlaybackService : Service() {
         candidates = urls
         currentIndex = startIndex.coerceAtLeast(0)
         lastError = false
+        lastFailureDetail = ""
         if (candidates.isEmpty() || currentIndex >= candidates.size) {
             lastError = true
             publish("نشانی پخش معتبر پیدا نشد", false, true)
@@ -102,6 +110,7 @@ class RadioPlaybackService : Service() {
         val timedIndex = currentIndex
         candidateTimeout = Runnable {
             if (player?.isPlaying != true && currentIndex == timedIndex) {
+                lastFailureDetail = "مهلت ۱۲ ثانیه‌ای اتصال تمام شد"
                 playNextCandidate()
             }
         }.also { timeoutHandler.postDelayed(it, CANDIDATE_TIMEOUT_MS) }
@@ -119,7 +128,7 @@ class RadioPlaybackService : Service() {
             playCurrent()
         } else {
             lastError = true
-            publish("اتصال ناموفق بود؛ سرور را تغییر دهید", false, true)
+            publish(if (lastFailureDetail.isBlank()) "اتصال ناموفق بود؛ سرور را تغییر دهید" else "اتصال ناموفق؛ " + lastFailureDetail, false, true)
             stopForeground(true)
         }
     }
@@ -128,6 +137,7 @@ class RadioPlaybackService : Service() {
         if (candidates.isEmpty()) return
         currentIndex = (currentIndex + 1) % candidates.size
         lastError = false
+        lastFailureDetail = ""
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForeground(NOTIFICATION_ID, buildNotification())
         }
@@ -144,6 +154,19 @@ class RadioPlaybackService : Service() {
         stopSelf()
     }
 
+    private fun describePlaybackError(error: PlaybackException): String {
+        var cause: Throwable? = error
+        repeat(8) {
+            when (val current = cause) {
+                is HttpDataSource.InvalidResponseCodeException -> return "پاسخ HTTP " + current.responseCode
+                is UnknownHostException -> return "خطای DNS؛ سرور پیدا نشد"
+                is SocketTimeoutException -> return "پایان مهلت پاسخ سرور"
+                is SSLException -> return "خطای ارتباط امن SSL"
+            }
+            cause = cause?.cause
+        }
+        return error.errorCodeName.ifBlank { "خطای نامشخص پخش" }
+    }
     private fun publish(state: String, playing: Boolean, error: Boolean) {
         listener?.onStateChanged(stationTitle, state, playing, error)
     }
