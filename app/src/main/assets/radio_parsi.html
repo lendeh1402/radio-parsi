@@ -1569,7 +1569,7 @@
         playerStatusEl.textContent = "ابتدا یک شبکه را انتخاب کنید";
         return;
       }
-      if (/\\.m3u8(?:$|[?#])/i.test(activeUrl)) {
+      if (/\.m3u8(?:$|[?#])/i.test(activeUrl)) {
         playerStatusEl.textContent = "این شبکه پخش زنده HLS است؛ ذخیرهٔ کامل آن به قابلیت ضبط جداگانه نیاز دارد";
         return;
       }
