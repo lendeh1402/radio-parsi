@@ -87,7 +87,10 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
             runOnUiThread {
                 val intent = Intent(this@MainActivity, RadioPlaybackService::class.java)
                 startService(intent)
-                val play = { radioService?.playCandidates(title, urls, startIndex) }
+                val play: () -> Unit = {
+                    radioService?.playCandidates(title, urls, startIndex)
+                    Unit
+                }
                 if (radioService != null) play() else pendingPlay = play
             }
         }
