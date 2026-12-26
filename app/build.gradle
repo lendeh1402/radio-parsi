@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 15
-        versionName '1.2.6' // persist discovered stations and use resilient directory mirrors
+        versionCode 16
+        versionName '1.2.7' // fix station cache validation and preserve discovered stations
     }
 
     signingConfigs {
