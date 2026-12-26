@@ -50,17 +50,28 @@ object RadioDns {
     val resolver: Dns = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> {
             var lastError: Exception? = null
-            for ((_, dns) in encryptedResolvers) {
+            val reports = mutableListOf<String>()
+            for ((name, dns) in encryptedResolvers) {
                 try {
                     val addresses = dns.lookup(hostname)
                     if (addresses.isNotEmpty()) return addresses
+                    reports += "$name: پاسخ خالی برای $hostname"
                 } catch (error: Exception) {
                     lastError = error
+                    val targetError = error.javaClass.simpleName + (error.message?.let { ": " + it.take(70) } ?: "")
+                    val control = try {
+                        dns.lookup("example.com")
+                        "example.com=OK"
+                    } catch (controlError: Exception) {
+                        "example.com=${controlError.javaClass.simpleName}" +
+                            (controlError.message?.let { ": " + it.take(55) } ?: "")
+                    }
+                    reports += "$name: $targetError؛ کنترل $control"
                 }
             }
             throw UnknownHostException(
-                "DNS رمزگذاری‌شده در دسترس نیست؛ " +
-                    (lastError?.javaClass?.simpleName ?: "پاسخی دریافت نشد")
+                "گزارش DoH برای $hostname: " +
+                    reports.joinToString(" | ").take(300)
             ).also { if (lastError != null) it.initCause(lastError) }
         }
     }
