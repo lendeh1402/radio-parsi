@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 14
-        versionName '1.2.5' // fix Radio Goftogo stream source
+        versionCode 15
+        versionName '1.2.6' // persist discovered stations and use resilient directory mirrors
     }
 
     signingConfigs {
