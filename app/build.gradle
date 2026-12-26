@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 11
-        versionName '1.2.2' // test Telewebion ncdn for Radio Javan
+        versionCode 12
+        versionName '1.2.3' // test Telewebion ncdn for Radio Javan
     }
 
     signingConfigs {
