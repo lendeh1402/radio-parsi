@@ -1,6 +1,7 @@
 package ir.radioparsi.app
 
 import android.app.Notification
+import android.net.Uri
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -63,8 +64,9 @@ class RadioPlaybackService : Service() {
                 }
                 override fun onPlayerError(error: PlaybackException) {
                     cancelCandidateTimeout()
+                    val failedHost = Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host ?: "نامشخص"
                     lastFailureDetail = describePlaybackError(error)
-                    publish("خطای سرور " + (currentIndex + 1) + ": " + lastFailureDetail, false, false)
+                    publish("سرور " + (currentIndex + 1) + " • " + failedHost + " • " + lastFailureDetail, false, false)
                     playNextCandidate()
                 }
             })
@@ -161,11 +163,18 @@ class RadioPlaybackService : Service() {
                 is HttpDataSource.InvalidResponseCodeException -> return "پاسخ HTTP " + current.responseCode
                 is UnknownHostException -> return "خطای DNS؛ سرور پیدا نشد"
                 is SocketTimeoutException -> return "پایان مهلت پاسخ سرور"
-                is SSLException -> return "خطای ارتباط امن SSL"
+                is SSLException -> {
+                    val detail = current.javaClass.simpleName + ": " + (current.message ?: "بدون جزئیات")
+                    return "SSL " + detail.take(110)
+                }
             }
             cause = cause?.cause
         }
-        return error.errorCodeName.ifBlank { "خطای نامشخص پخش" }
+        val chain = generateSequence(error as Throwable?) { it.cause }
+            .take(6)
+            .map { item -> item.javaClass.simpleName + (item.message?.let { msg -> ": " + msg.take(90) } ?: "") }
+            .joinToString(" ← ")
+        return (error.errorCodeName + " • " + chain).take(180)
     }
     private fun publish(state: String, playing: Boolean, error: Boolean) {
         listener?.onStateChanged(stationTitle, state, playing, error)
