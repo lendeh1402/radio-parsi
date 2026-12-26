@@ -24,7 +24,7 @@ import androidx.media3.exoplayer.ExoPlayer
 
 class RadioPlaybackService : Service() {
     interface PlaybackListener {
-        fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean)
+        fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean, serverIndex: Int, serverCount: Int)
     }
 
     inner class LocalBinder : Binder() {
@@ -83,7 +83,7 @@ class RadioPlaybackService : Service() {
         listener = value
         if (value != null && stationTitle.isNotBlank()) {
             val playing = player?.isPlaying == true
-            value.onStateChanged(stationTitle, if (playing) "در حال پخش" else "در حال اتصال", playing, lastError)
+            value.onStateChanged(stationTitle, if (playing) "در حال پخش" else "در حال اتصال", playing, lastError, currentIndex, candidates.size)
         }
     }
 
@@ -113,7 +113,8 @@ class RadioPlaybackService : Service() {
         }
         val url = candidates[currentIndex]
         cancelCandidateTimeout()
-        publish("در حال اتصال • سرور ${currentIndex + 1} از ${candidates.size}", false, false)
+        publish("در حال اتصال", false, false)
+        updateNotification()
         val timedIndex = currentIndex
         candidateTimeout = Runnable {
             if (player?.isPlaying != true && currentIndex == timedIndex) {
@@ -193,7 +194,7 @@ class RadioPlaybackService : Service() {
         return (error.errorCodeName + " • " + chain).take(180)
     }
     private fun publish(state: String, playing: Boolean, error: Boolean) {
-        listener?.onStateChanged(stationTitle, state, playing, error)
+        listener?.onStateChanged(stationTitle, state, playing, error, currentIndex, candidates.size)
     }
 
     private fun createNotificationChannel() {
