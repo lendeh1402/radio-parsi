@@ -1,6 +1,9 @@
 package ir.radioparsi.app
 
 import android.app.Activity
+import android.app.DownloadManager
+import android.net.Uri
+import android.os.Environment
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -62,13 +65,13 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.4.1")
     }
 
-    override fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean) {
+    override fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean, serverIndex: Int, serverCount: Int) {
         runOnUiThread {
             if (!::webView.isInitialized || isFinishing) return@runOnUiThread
             val safeTitle = JSONObjectQuote.quote(title)
             val safeState = JSONObjectQuote.quote(state)
             webView.evaluateJavascript(
-                "window.onNativeExoState && window.onNativeExoState($safeTitle,$safeState,$playing,$error);",
+                "window.onNativeExoState && window.onNativeExoState($safeTitle,$safeState,$playing,$error,$serverIndex,$serverCount);",
                 null
             )
         }
@@ -95,6 +98,71 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
                 if (radioService != null) play() else pendingPlay = play
             }
         }
+        @JavascriptInterface
+        fun downloadFile(url: String, stationName: String) {
+            Thread {
+                var success = false
+                var message = "دانلود این نشانی ممکن نیست"
+                var connection: java.net.HttpURLConnection? = null
+                try {
+                    val uri = Uri.parse(url)
+                    if (uri.scheme != "http" && uri.scheme != "https") {
+                        throw IllegalArgumentException("نشانی نامعتبر")
+                    }
+                    if (url.contains(".m3u8", ignoreCase = true)) {
+                        throw IllegalArgumentException("فهرست HLS فایل صوتی مستقل نیست")
+                    }
+                    connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                        requestMethod = "HEAD"
+                        connectTimeout = 6000
+                        readTimeout = 6000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "RadioParsi/1.4.2")
+                    }
+                    val code = connection.responseCode
+                    val length = connection.contentLengthLong
+                    val type = connection.contentType.orEmpty().lowercase()
+                    if (code !in 200..299 || length <= 0L || length > 200L * 1024L * 1024L) {
+                        throw IllegalStateException("این نشانی پخش زنده یا فایل قابل دانلودِ محدود نیست")
+                    }
+                    if (!(type.startsWith("audio/") || type.contains("octet-stream"))) {
+                        throw IllegalStateException("سرور فایل صوتی قابل دانلود ارائه نمی‌کند")
+                    }
+                    val safeBase = stationName.replace(Regex("[^A-Za-z0-9\\u0600-\\u06FF _-]"), "")
+                        .trim().take(55).ifBlank { "radio_parsi_audio" }
+                    val path = uri.lastPathSegment.orEmpty()
+                    val ext = Regex("\\.(mp3|m4a|aac|ogg|wav|flac)$", RegexOption.IGNORE_CASE)
+                        .find(path)?.value?.lowercase() ?: ".mp3"
+                    val request = DownloadManager.Request(uri)
+                        .setTitle(safeBase + ext)
+                        .setDescription("دانلود فایل صوتی از رادیو پارسی")
+                        .setMimeType(type)
+                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        .setAllowedOverMetered(true)
+                        .setAllowedOverRoaming(false)
+                        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeBase + ext)
+                    val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+                    manager.enqueue(request)
+                    success = true
+                    message = "دانلود فایل به پوشهٔ Downloads اضافه شد"
+                } catch (e: Exception) {
+                    message = e.message?.take(140) ?: "دانلود انجام نشد"
+                } finally {
+                    connection?.disconnect()
+                }
+                val result = success
+                val resultMessage = message
+                runOnUiThread {
+                    if (::webView.isInitialized && !isFinishing) {
+                        webView.evaluateJavascript(
+                            "window.onNativeDownloadResult && window.onNativeDownloadResult(" + result + "," + JSONObjectQuote.quote(resultMessage) + ");",
+                            null
+                        )
+                    }
+                }
+            }.start()
+        }
+
         @JavascriptInterface
         fun switchServer() { runOnUiThread { radioService?.switchServer() } }
         @JavascriptInterface
