@@ -940,10 +940,10 @@
       // matched "farsi", hiding almost every Persian-language station.
       const normalize = (value) => String(value || "")
         .toLowerCase()
-        .replace(/[^a-z0-9\\u0600-\\u06FF]+/g, " ")
+        .replace(/[^a-z0-9\u0600-\u06FF]+/g, " ")
         .trim()
-        .replace(/\\s+/g, " ");
-      const text = " " + normalize(`${station.name || ""} ${station.country || ""} ${station.tags || ""}`) + " ";
+        .replace(/\s+/g, " ");
+      const text = " " + normalize([station.name, station.country, station.tags].join(" ")) + " ";
       const blockedTerms = [
         "al bilad", "yaqoubi", "امبدد", "embed",
         "نواهنگ", "navahang", "کامپوس", "campus",
