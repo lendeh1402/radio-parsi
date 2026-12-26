@@ -633,8 +633,9 @@
   <script>
     const PROXY_BASE = "https://solitary-paper-0b54.nova-d993f2.workers.dev/?url=";
 
-    ["radio_parsi_cached_stations_v2", "radio_parsi_cached_stations_v3", "radio_parsi_cached_stations_v4", "radio_parsi_cached_stations_v5"]
-      .forEach((k) => { try { localStorage.removeItem(k); } catch (_e) {} });
+    // Keep previously discovered stations between launches. A failed directory
+    // request must never shrink the user's station list.
+    const STATION_CACHE_KEY = "radio_parsi_station_cache_v6";
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       // Multiple published IRIB stream families. Keep the primary CDN first,
@@ -835,7 +836,51 @@
     const downloadBtn = document.getElementById("downloadBtn");
     const statusDotEl = document.getElementById("statusDot");
 
-    let allStations = BASE_STATIONS.filter((s) => !isExcludedStation(s));
+    function normalizeStationList(input) {
+      const merged = [...BASE_STATIONS];
+      const seen = new Set(merged.map((s) => String(s.name || "").trim().toLowerCase()));
+      (Array.isArray(input) ? input : []).forEach((st) => {
+        if (!st || typeof st !== "object" || typeof st.name !== "string") return;
+        const urls = Array.isArray(st.urls)
+          ? st.urls.filter((u) => typeof u === "string" && /^https?:\\/\\//i.test(u)).slice(0, 8)
+          : [];
+        if (!urls.length) return;
+        const item = {
+          id: String(st.id || ("cached-" + st.name)).slice(0, 120),
+          name: st.name.trim().slice(0, 180),
+          country: String(st.country || "International").slice(0, 100),
+          tags: String(st.tags || "persian").slice(0, 500),
+          badge: String(st.badge || (st.isDomestic ? "داخلی" : "خارجی")),
+          isDomestic: Boolean(st.isDomestic),
+          preferDirect: Boolean(st.preferDirect),
+          urls
+        };
+        if (isExcludedStation(item)) return;
+        const key = item.name.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        merged.push(item);
+      });
+      return merged.filter((s) => !isExcludedStation(s));
+    }
+
+    function readCachedStations() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STATION_CACHE_KEY) || "[]");
+        return normalizeStationList(saved);
+      } catch (_e) {
+        return BASE_STATIONS.filter((s) => !isExcludedStation(s));
+      }
+    }
+
+    function saveCachedStations(stations) {
+      try {
+        const dynamic = stations.filter((s) => !BASE_STATIONS.some((b) => b.id === s.id));
+        localStorage.setItem(STATION_CACHE_KEY, JSON.stringify(dynamic.slice(0, 250)));
+      } catch (_e) {}
+    }
+
+    let allStations = readCachedStations();
     let favorites = JSON.parse(localStorage.getItem("radio_parsi_favs") || "[]");
     let onlyFavorites = false;
     let regionFilter = "all";
@@ -1219,72 +1264,82 @@
       if (isRefreshing) return;
       isRefreshing = true;
 
-      const prevCount = allStations.length;
+      const cachedCount = Math.max(0, allStations.length - BASE_STATIONS.length);
       if (isManual) {
         refreshBtn.disabled = true;
         refreshBtn.textContent = "در حال بروزرسانی...";
-        syncNoteEl.textContent = "در حال جستجو و همگام‌سازی لیست شبکه‌های فارسی...";
+        syncNoteEl.textContent = "در حال جستجو برای شبکه‌های فارسی؛ فهرست ذخیره‌شده حفظ می‌شود...";
+      } else if (cachedCount > 0) {
+        syncNoteEl.textContent = `فهرست ذخیره‌شده فعال است • ${allStations.length} شبکه`;
       }
 
-      const endpoints = [
-        "https://de1.api.radio-browser.info/json/stations/bylanguage/persian?limit=150&hidebroken=true",
-        "https://nl1.api.radio-browser.info/json/stations/bycountryexact/Iran?limit=150&hidebroken=true"
+      // Multiple Radio Browser mirrors; no single mirror controls the list.
+      // hidebroken=false avoids prematurely dropping stations during temporary
+      // monitoring outages; only entries with a stream URL are accepted.
+      const mirrors = ["de1", "nl1", "fr1", "at1"];
+      const queries = [
+        "stations/bylanguage/persian?limit=250&hidebroken=false",
+        "stations/bycountryexact/Iran?limit=250&hidebroken=false"
       ];
+      const requests = [];
+      mirrors.forEach((mirror) => queries.forEach((query) => {
+        requests.push(`https://${mirror}.api.radio-browser.info/json/${query}`);
+      }));
+
+      const results = await Promise.all(requests.map(async (url) => {
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 9000) : null;
+        try {
+          const res = await fetch(url, controller ? { signal: controller.signal } : {});
+          if (!res.ok) return null;
+          const data = await res.json();
+          return Array.isArray(data) ? data : null;
+        } catch (_e) {
+          return null;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }));
 
       const fetched = [];
       let reachableServers = 0;
+      results.forEach((data) => {
+        if (!data) return;
+        reachableServers++;
+        data.forEach((item, idx) => {
+          const streamUrl = item.url_resolved || item.url;
+          if (!streamUrl || !isPersianCandidate(item.name, item.tags, item.language)) return;
+          const domestic = isDomesticUrl(streamUrl) || String(item.countrycode || "").toUpperCase() === "IR";
+          const candidate = {
+            id: item.stationuuid || `rb-${idx}-${item.name}`,
+            name: (item.name || "شبکه رادیویی").trim(),
+            country: domestic ? "Iran" : (item.country || "International"),
+            tags: item.tags || "persian",
+            badge: domestic ? "داخلی" : "خارجی",
+            isDomestic: domestic,
+            preferDirect: domestic,
+            urls: [streamUrl]
+          };
+          if (!isExcludedStation(candidate)) fetched.push(candidate);
+        });
+      });
 
-      for (const ep of endpoints) {
-        try {
-          const res = await fetch(ep);
-          if (!res.ok) continue;
-          reachableServers++;
-          const data = await res.json();
-          if (Array.isArray(data)) {
-            data.forEach((item, idx) => {
-              const streamUrl = item.url_resolved || item.url;
-              if (!streamUrl) return;
-              if (!isPersianCandidate(item.name, item.tags, item.language)) return;
-              const domestic = isDomesticUrl(streamUrl);
-              const candidate = {
-                id: item.stationuuid || `rb-${idx}-${item.name}`,
-                name: (item.name || "شبکه رادیویی").trim(),
-                country: domestic ? "Iran" : (item.country || "International"),
-                tags: item.tags || "persian",
-                badge: domestic ? "داخلی" : "خارجی",
-                isDomestic: domestic,
-                preferDirect: domestic,
-                urls: [streamUrl]
-              };
-              if (!isExcludedStation(candidate)) {
-                fetched.push(candidate);
-              }
-            });
-          }
-        } catch (_e) {}
+      if (fetched.length > 0) {
+        const merged = normalizeStationList(fetched);
+        allStations = merged;
+        saveCachedStations(allStations);
+        renderStations();
+      } else {
+        // Keep the last known list intact when all directory mirrors fail.
+        allStations = readCachedStations();
+        renderStations();
       }
-
-      const seen = new Set(BASE_STATIONS.map((s) => s.name.toLowerCase()));
-      const merged = [...BASE_STATIONS];
-      for (const st of fetched) {
-        const key = st.name.toLowerCase();
-        if (!seen.has(key)) {
-          seen.add(key);
-          merged.push(st);
-        }
-      }
-
-      allStations = merged.filter((s) => !isExcludedStation(s));
-      renderStations();
 
       const nowStr = new Date().toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
-      const diff = allStations.length - prevCount;
-      if (reachableServers === 0) {
-        syncNoteEl.textContent = `اتصال به سرور بروزرسانی برقرار نشد (${nowStr}) • لیست پایه فعال است`;
-      } else if (diff > 0) {
-        syncNoteEl.textContent = `بروزرسانی انجام شد (${nowStr}) • ${diff} شبکه جدید اضافه شد`;
+      if (reachableServers === 0 || fetched.length === 0) {
+        syncNoteEl.textContent = `سرور فهرست موقتاً در دسترس نیست (${nowStr}) • ${allStations.length} شبکه ذخیره‌شده حفظ شد`;
       } else {
-        syncNoteEl.textContent = `بروزرسانی انجام شد (${nowStr}) • ${allStations.length} شبکه آماده است`;
+        syncNoteEl.textContent = `بروزرسانی انجام شد (${nowStr}) • ${allStations.length} شبکه در فهرست`;
       }
 
       if (isManual) {
