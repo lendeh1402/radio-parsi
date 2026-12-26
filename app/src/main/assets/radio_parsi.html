@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>رادیو پارسی</title>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
     :root {
       --bg: #070b11;
@@ -1049,7 +1049,7 @@
     }
 
     let allStations = readCachedStations();
-    let favorites = JSON.parse(localStorage.getItem("radio_parsi_favs") || "[]");
+    let favorites = (() => { try { const v = JSON.parse(localStorage.getItem("radio_parsi_favs") || "[]"); return Array.isArray(v) ? v : []; } catch (_e) { return []; } })();
     let onlyFavorites = false;
     let regionFilter = "all";
     let isFolded = false;
@@ -1456,12 +1456,21 @@
 
       const results = await Promise.all(requests.map(async (url) => {
         const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 9000) : null;
+        let timer = null;
         try {
-          const res = await fetch(url, controller ? { signal: controller.signal } : {});
-          if (!res.ok) return null;
-          const data = await res.json();
-          return Array.isArray(data) ? data : null;
+          const request = (async () => {
+            const res = await fetch(url, controller ? { signal: controller.signal } : {});
+            if (!res.ok) return null;
+            const data = await res.json();
+            return Array.isArray(data) ? data : null;
+          })();
+          const deadline = new Promise((resolve) => {
+            timer = setTimeout(() => {
+              try { if (controller) controller.abort(); } catch (_e) {}
+              resolve(null);
+            }, 7000);
+          });
+          return await Promise.race([request, deadline]);
         } catch (_e) {
           return null;
         } finally {
