@@ -842,7 +842,7 @@
       (Array.isArray(input) ? input : []).forEach((st) => {
         if (!st || typeof st !== "object" || typeof st.name !== "string") return;
         const urls = Array.isArray(st.urls)
-          ? st.urls.filter((u) => typeof u === "string" && /^https?:\\/\\//i.test(u)).slice(0, 8)
+          ? st.urls.filter((u) => typeof u === "string" && /^https?:\/\//i.test(u)).slice(0, 8)
           : [];
         if (!urls.length) return;
         const item = {
@@ -1325,7 +1325,8 @@
       });
 
       if (fetched.length > 0) {
-        const merged = normalizeStationList(fetched);
+        const previousDynamic = allStations.filter((s) => !BASE_STATIONS.some((b) => b.id === s.id));
+        const merged = normalizeStationList([...previousDynamic, ...fetched]);
         allStations = merged;
         saveCachedStations(allStations);
         renderStations();
