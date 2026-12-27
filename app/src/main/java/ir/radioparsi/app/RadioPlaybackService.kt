@@ -6,6 +6,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Environment
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 import android.content.Intent
 import android.os.Binder
 import android.os.Build
@@ -25,6 +31,7 @@ import androidx.media3.exoplayer.ExoPlayer
 class RadioPlaybackService : Service() {
     interface PlaybackListener {
         fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean, serverIndex: Int, serverCount: Int)
+        fun onRecordingState(state: String, message: String)
     }
 
     inner class LocalBinder : Binder() {
@@ -42,6 +49,8 @@ class RadioPlaybackService : Service() {
     private val failureReports = mutableListOf<String>()
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private var candidateTimeout: Runnable? = null
+    @Volatile private var recordingStop = AtomicBoolean(false)
+    @Volatile private var recordingThread: Thread? = null
 
     private fun cancelCandidateTimeout() {
         candidateTimeout?.let { timeoutHandler.removeCallbacks(it) }
@@ -155,6 +164,142 @@ class RadioPlaybackService : Service() {
         playCurrent()
     }
 
+    fun startRecording(title: String, streamUrl: String, durationMinutes: Int) {
+        if (recordingThread?.isAlive == true) { listener?.onRecordingState("error", "ضبط دیگری در حال انجام است"); return }
+        if (!streamUrl.startsWith("http://") && !streamUrl.startsWith("https://")) { listener?.onRecordingState("error", "نشانی پخش معتبر نیست"); return }
+        val minutes = durationMinutes.coerceIn(1, 120)
+        recordingStop = AtomicBoolean(false)
+        listener?.onRecordingState("recording", "ضبط " + minutes + " دقیقه‌ای آغاز شد")
+        recordingThread = Thread {
+            var itemUri: android.net.Uri? = null
+            try {
+                val safe = title.replace(Regex("[^A-Za-z0-9\\u0600-\\u06FF _-]"), "").trim().take(55).ifBlank { "RadioParsi" }
+                val isHls = streamUrl.contains(".m3u8", ignoreCase = true)
+                var extension = if (isHls) "ts" else guessAudioExtension(streamUrl)
+                val displayName = safe + "_" + System.currentTimeMillis() + "." + extension
+                val mime = when (extension) { "mp3" -> "audio/mpeg"; "aac" -> "audio/aac"; "ogg" -> "audio/ogg"; "m4a" -> "audio/mp4"; "mp4" -> "video/mp4"; else -> "video/mp2t" }
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/RadioParsi")
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                }
+                itemUri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("ساخت فایل در پوشه دانلودها ممکن نشد")
+                contentResolver.openOutputStream(itemUri!!, "w")!!.use { output ->
+                    val deadline = System.currentTimeMillis() + minutes * 60_000L
+                    if (isHls) recordHls(streamUrl, output, deadline) else recordDirect(streamUrl, output, deadline)
+                    output.flush()
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                    contentResolver.update(itemUri!!, done, null, null)
+                }
+                listener?.onRecordingState("done", "ضبط ذخیره شد: Downloads/RadioParsi/" + displayName)
+            } catch (e: Exception) {
+                itemUri?.let { try { contentResolver.delete(it, null, null) } catch (_: Exception) {} }
+                listener?.onRecordingState("error", e.message?.take(160) ?: "ضبط ناموفق بود")
+            } finally { recordingThread = null }
+        }.apply { name = "RadioParsiRecorder"; start() }
+    }
+
+    fun stopRecording() {
+        recordingStop.set(true)
+        listener?.onRecordingState("stopping", "در حال پایان دادن و ذخیره ضبط...")
+    }
+
+    private fun guessAudioExtension(url: String): String {
+        val path = Uri.parse(url).lastPathSegment.orEmpty().lowercase()
+        return when {
+            path.endsWith(".mp3") -> "mp3"
+            path.endsWith(".aac") -> "aac"
+            path.endsWith(".ogg") || path.endsWith(".opus") -> "ogg"
+            path.endsWith(".m4a") || path.endsWith(".mp4") -> "m4a"
+            else -> "mp3"
+        }
+    }
+
+    private fun recorderConnection(url: String): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12000; readTimeout = 18000; instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "RadioParsi/1.4.3")
+            setRequestProperty("Icy-MetaData", "0")
+        }
+
+    private fun recordDirect(url: String, output: java.io.OutputStream, deadline: Long) {
+        val connection = recorderConnection(url)
+        try {
+            connection.connect()
+            if (connection.responseCode !in 200..299) throw IllegalStateException("پاسخ سرور برای ضبط: HTTP " + connection.responseCode)
+            val type = connection.contentType.orEmpty().lowercase()
+            if (type.contains("mpegurl") || type.contains("vnd.apple")) { recordHls(url, output, deadline); return }
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(32768)
+                while (!recordingStop.get() && System.currentTimeMillis() < deadline) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                }
+            }
+        } finally { connection.disconnect() }
+    }
+
+    private fun readHls(url: String): List<String> {
+        val c = recorderConnection(url)
+        try {
+            c.connect()
+            if (c.responseCode !in 200..299) throw IllegalStateException("دریافت فهرست HLS ناموفق بود: HTTP " + c.responseCode)
+            return c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readLines() }
+        } finally { c.disconnect() }
+    }
+
+    private fun writeSegment(url: String, output: java.io.OutputStream) {
+        val c = recorderConnection(url)
+        try {
+            c.connect()
+            if (c.responseCode !in 200..299) throw IllegalStateException("دریافت قطعه HLS ناموفق بود: HTTP " + c.responseCode)
+            c.inputStream.use { input ->
+                val buffer = ByteArray(32768)
+                while (true) { val n = input.read(buffer); if (n < 0) break; output.write(buffer, 0, n) }
+            }
+        } finally { c.disconnect() }
+    }
+
+    private fun recordHls(url: String, output: java.io.OutputStream, deadline: Long) {
+        var mediaUrl = url
+        var lines = readHls(mediaUrl)
+        if (lines.none { it.startsWith("#EXTINF") }) {
+            val variants = lines.indices.filter { lines[it].startsWith("#EXT-X-STREAM-INF") && it + 1 < lines.size }
+            if (variants.isEmpty()) throw IllegalStateException("فهرست HLS معتبر پیدا نشد")
+            val best = variants.maxByOrNull { Regex("BANDWIDTH=(\\d+)").find(lines[it])?.groupValues?.get(1)?.toLongOrNull() ?: 0L }!!
+            mediaUrl = URL(URL(mediaUrl), lines[best + 1].trim()).toString()
+            lines = readHls(mediaUrl)
+        }
+        val downloaded = HashSet<String>()
+        var mapWritten = false
+        var anySegment = false
+        while (!recordingStop.get() && System.currentTimeMillis() < deadline) {
+            val base = URL(mediaUrl)
+            val key = lines.firstOrNull { it.startsWith("#EXT-X-KEY") }
+            if (key != null && !key.contains("METHOD=NONE")) throw IllegalStateException("این پخش HLS رمزگذاری شده است و در این نسخه قابل ضبط نیست")
+            val map = lines.firstOrNull { it.startsWith("#EXT-X-MAP:") }
+            if (map != null && !mapWritten) {
+                val init = Regex("URI=\"([^\"]+)\"").find(map)?.groupValues?.get(1) ?: throw IllegalStateException("بخش آغازین HLS شناسایی نشد")
+                writeSegment(URL(base, init).toString(), output); mapWritten = true
+            }
+            for (segment in lines.filter { it.isNotBlank() && !it.startsWith("#") }) {
+                if (recordingStop.get() || System.currentTimeMillis() >= deadline) break
+                val absolute = URL(base, segment.trim()).toString()
+                if (downloaded.add(absolute)) { writeSegment(absolute, output); anySegment = true }
+            }
+            if (lines.any { it.startsWith("#EXT-X-ENDLIST") } || recordingStop.get() || System.currentTimeMillis() >= deadline) break
+            Thread.sleep(1800)
+            lines = readHls(mediaUrl)
+        }
+        if (!anySegment) throw IllegalStateException("در مدت ضبط هیچ قطعه صوتی دریافت نشد")
+    }
+
     fun stopRadio() {
         cancelCandidateTimeout()
         player?.stop()
@@ -225,6 +370,7 @@ class RadioPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        recordingStop.set(true)
         player?.release()
         player = null
         super.onDestroy()
