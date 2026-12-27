@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 52
-        versionName '1.6.3' // larger audio buffer for weak networks
+        versionCode 53
+        versionName '1.6.4' // deeper rebuffer reserve for unstable networks
     }
 
     signingConfigs {
