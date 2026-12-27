@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 57
-        versionName '1.6.8' // background playback wake recovery
+        versionCode 58
+        versionName '1.6.9' // wake lock permission fix
     }
 
     signingConfigs {
