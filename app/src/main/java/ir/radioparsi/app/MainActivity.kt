@@ -62,7 +62,7 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         webView.addJavascriptInterface(ExoBridge(), "AndroidExo")
         bindService(Intent(this, RadioPlaybackService::class.java), connection, Context.BIND_AUTO_CREATE)
         
-        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.5.5")
+        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.5.6")
     }
 
     override fun onRecordingState(state: String, message: String) {
@@ -194,6 +194,58 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
                 else webView.evaluateJavascript("window.onNativeRecordingState && window.onNativeRecordingState('error','سرویس ضبط آماده نیست')", null)
             }
         }
+        @JavascriptInterface
+        fun checkStation(stationId: String, urlsJson: String) {
+            val urls = ArrayList<String>()
+            try {
+                val arr = JSONArray(urlsJson)
+                for (i in 0 until arr.length()) {
+                    val url = arr.optString(i, "")
+                    if ((url.startsWith("http://") || url.startsWith("https://")) && urls.size < 2) urls.add(url)
+                }
+            } catch (_: Exception) { }
+            Thread {
+                var ok = false
+                var message = "پاسخی از سرور دریافت نشد"
+                for (url in urls) {
+                    var connection: java.net.HttpURLConnection? = null
+                    try {
+                        connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            connectTimeout = 4500
+                            readTimeout = 4500
+                            instanceFollowRedirects = true
+                            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) RadioParsi/1.5.6")
+                            setRequestProperty("Range", "bytes=0-0")
+                        }
+                        val code = connection.responseCode
+                        if (code in 200..299) {
+                            ok = true
+                            message = "سرور پاسخ‌گو است • HTTP $code"
+                            break
+                        } else message = "پاسخ سرور: HTTP $code"
+                    } catch (_: Exception) {
+                        message = "اتصال برقرار نشد"
+                    } finally {
+                        try { connection?.inputStream?.close() } catch (_: Exception) {}
+                        connection?.disconnect()
+                    }
+                }
+                val result = ok
+                val resultMessage = message
+                runOnUiThread {
+                    if (::webView.isInitialized && !isFinishing) {
+                        webView.evaluateJavascript(
+                            "window.onNativeStationHealth && window.onNativeStationHealth(" +
+                                JSONObjectQuote.quote(stationId) + "," + result + "," +
+                                JSONObjectQuote.quote(resultMessage) + ");",
+                            null
+                        )
+                    }
+                }
+            }.start()
+        }
+
         @JavascriptInterface
         fun stopRecording() { runOnUiThread { radioService?.stopRecording() } }
         @JavascriptInterface
