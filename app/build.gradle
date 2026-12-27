@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 53
-        versionName '1.6.4' // deeper rebuffer reserve for unstable networks
+        versionCode 54
+        versionName '1.6.5' // detect prolonged audio underruns and fail over
     }
 
     signingConfigs {
