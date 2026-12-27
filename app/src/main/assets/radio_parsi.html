@@ -350,6 +350,27 @@
     .health-state{font-weight:700}
     .health-state.ok{color:#6ee7b7}
     .health-state.bad{color:#fca5a5}
+    .health-dashboard-toggle{background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.4);border-radius:10px;padding:7px 10px;font:inherit;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+    .health-dashboard{margin:0 0 12px;padding:13px;border:1px solid rgba(56,189,248,.35);border-radius:16px;background:linear-gradient(180deg,rgba(17,34,49,.98),rgba(12,21,33,.98));box-shadow:0 8px 22px rgba(0,0,0,.25)}
+    .health-dashboard[hidden]{display:none!important}
+    .health-dashboard-head,.health-dashboard-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    .health-dashboard-head{font-size:14px;font-weight:700;margin-bottom:10px}
+    .health-dashboard-close,.health-filter-btn{background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:6px 9px;font:inherit;font-size:11px;cursor:pointer}
+    .health-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+    .health-stat{padding:8px 4px;text-align:center;border-radius:10px;background:rgba(7,11,17,.55);border:1px solid var(--border);font-size:10px;color:var(--muted)}
+    .health-stat strong{display:block;font-size:18px;color:var(--text);margin-bottom:2px}
+    .health-stat.ok strong{color:#6ee7b7}.health-stat.bad strong{color:#fca5a5}.health-stat.wait strong{color:#fcd34d}
+    .health-progress{font-size:11px;color:var(--muted);margin:7px 0}
+    .health-progress-track{height:6px;background:#23354d;border-radius:99px;overflow:hidden;margin-top:5px}
+    .health-progress-fill{height:100%;width:0;background:linear-gradient(90deg,#10b981,#38bdf8);transition:width .2s}
+    .health-dashboard-actions{justify-content:flex-start;margin:9px 0}
+    .health-run-btn{background:var(--accent);color:#052016;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:12px;font-weight:700}
+    .health-filter-btn.active{border-color:var(--cyan);color:#7dd3fc;background:rgba(56,189,248,.13)}
+    .health-results{display:flex;flex-direction:column;gap:6px;max-height:250px;overflow:auto}
+    .health-result{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:rgba(7,11,17,.42);font-size:11px}
+    .health-result-name{font-weight:700;min-width:0;overflow-wrap:anywhere}
+    .health-result-state{text-align:left;flex-shrink:0;color:var(--muted);max-width:58%}
+    .health-result-state.ok{color:#6ee7b7}.health-result-state.bad{color:#fca5a5}.health-result-state.wait{color:#fcd34d}
     .station-meta {
       font-size: 12px;
       color: var(--muted);
@@ -581,6 +602,7 @@
         <span class="lbl-domestic">رادیوهای داخلی</span>
         <span class="lbl-external">رادیوهای خارجی</span>
       </div>
+      <button id="healthDashboardToggle" class="health-dashboard-toggle" type="button">سلامت همه رادیوها</button>
       <div class="light-show header-light" id="headerLightShow" aria-hidden="true">
         <span class="light-bar"></span>
         <span class="light-bar"></span>
@@ -612,6 +634,23 @@
     </div>
   </header>
 
+  <section id="healthDashboard" class="health-dashboard" hidden aria-label="گزارش سلامت شبکه‌ها">
+    <div class="health-dashboard-head">
+      <span>گزارش سلامت همه رادیوها</span>
+      <button id="healthDashboardClose" class="health-dashboard-close" type="button">بستن</button>
+    </div>
+    <div id="healthSummary" class="health-summary"></div>
+    <div id="healthProgress" class="health-progress">هنوز بررسی گروهی انجام نشده است.</div>
+    <div class="health-progress-track"><div id="healthProgressFill" class="health-progress-fill"></div></div>
+    <div class="health-dashboard-actions">
+      <button id="healthRunAll" class="health-run-btn" type="button">بررسی همه شبکه‌ها</button>
+      <button class="health-filter-btn active" data-health-filter="all" type="button">همه</button>
+      <button class="health-filter-btn" data-health-filter="ok" type="button">سالم</button>
+      <button class="health-filter-btn" data-health-filter="bad" type="button">دارای خطا</button>
+      <button class="health-filter-btn" data-health-filter="unknown" type="button">بررسی‌نشده</button>
+    </div>
+    <div id="healthResults" class="health-results"></div>
+  </section>
   <main id="stationsContainer" class="stations-container"></main>
 
   <footer class="player-bar">
@@ -1046,6 +1085,19 @@
     const recordBtn = document.getElementById("recordBtn");
     const recordDurationEl = document.getElementById("recordDuration");
     const statusDotEl = document.getElementById("statusDot");
+    const healthDashboardEl = document.getElementById("healthDashboard");
+    const healthDashboardToggleEl = document.getElementById("healthDashboardToggle");
+    const healthDashboardCloseEl = document.getElementById("healthDashboardClose");
+    const healthSummaryEl = document.getElementById("healthSummary");
+    const healthProgressEl = document.getElementById("healthProgress");
+    const healthProgressFillEl = document.getElementById("healthProgressFill");
+    const healthResultsEl = document.getElementById("healthResults");
+    const healthRunAllEl = document.getElementById("healthRunAll");
+    const healthFilterBtns = document.querySelectorAll("[data-health-filter]");
+    let healthFilter = "all";
+    const healthWaiters = new Map();
+    const healthInFlight = new Set();
+    const healthSweep = { running: false, done: 0, total: 0 };
 
     function normalizeStationList(input) {
       const merged = [...BASE_STATIONS];
@@ -1107,9 +1159,168 @@
     let nativeIsPlaying = false;
     const stationHealth = {};
     window.onNativeStationHealth = function(stationId, ok, message) {
-      stationHealth[String(stationId)] = { ok: Boolean(ok), message: String(message || "") };
+      const id = String(stationId);
+      const result = { ok: Boolean(ok), message: String(message || "") };
+      stationHealth[id] = result;
+      healthInFlight.delete(id);
+      const waiter = healthWaiters.get(id);
+      if (waiter) {
+        clearTimeout(waiter.timer);
+        healthWaiters.delete(id);
+        waiter.resolve(result);
+      }
       renderStations();
+      renderHealthDashboard();
     };
+
+    function requestStationHealth(station) {
+      const id = String(station.id);
+      if (healthInFlight.has(id)) return Promise.resolve(stationHealth[id] || { pending: true });
+      const urls = buildStreamCandidates(station).filter((u) => !u.startsWith(PROXY_BASE)).slice(0, 2);
+      if (!urls.length) {
+        const result = { ok: false, message: "نشانی پخش موجود نیست" };
+        stationHealth[id] = result;
+        renderHealthDashboard();
+        return Promise.resolve(result);
+      }
+      if (!window.AndroidExo || typeof window.AndroidExo.checkStation !== "function") {
+        return Promise.resolve({ ok: false, message: "فقط در نسخه اندروید" });
+      }
+      healthInFlight.add(id);
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          if (!healthWaiters.has(id)) return;
+          healthWaiters.delete(id);
+          healthInFlight.delete(id);
+          const result = { ok: false, timeout: true, message: "مهلت پاسخ سرور تمام شد" };
+          stationHealth[id] = result;
+          resolve(result);
+          renderStations();
+          renderHealthDashboard();
+        }, 12000);
+        healthWaiters.set(id, { resolve, timer });
+        try {
+          window.AndroidExo.checkStation(id, JSON.stringify(urls));
+        } catch (_e) {
+          clearTimeout(timer);
+          healthWaiters.delete(id);
+          healthInFlight.delete(id);
+          const result = { ok: false, message: "اجرای آزمون ناموفق بود" };
+          stationHealth[id] = result;
+          resolve(result);
+          renderHealthDashboard();
+        }
+      });
+    }
+
+    function getHealthCategory(station) {
+      const result = stationHealth[String(station.id)];
+      if (!result) return "unknown";
+      if (result.ok) return "ok";
+      return result.timeout || result.message === "اتصال برقرار نشد" ? "unknown" : "bad";
+    }
+
+    function renderHealthDashboard() {
+      if (!healthSummaryEl) return;
+      const total = allStations.length;
+      let healthy = 0, failed = 0, unknown = 0;
+      allStations.forEach((st) => {
+        const category = getHealthCategory(st);
+        if (category === "ok") healthy++;
+        else if (category === "bad") failed++;
+        else unknown++;
+      });
+      const stats = [
+        ["کل شبکه‌ها", total, ""],
+        ["سالم", healthy, "ok"],
+        ["دارای خطا", failed, "bad"],
+        ["بررسی‌نشده/بی‌پاسخ", unknown, "wait"]
+      ];
+      healthSummaryEl.replaceChildren();
+      stats.forEach(([label, value, cls]) => {
+        const item = document.createElement("div");
+        item.className = "health-stat " + cls;
+        const strong = document.createElement("strong");
+        strong.textContent = String(value);
+        const caption = document.createElement("span");
+        caption.textContent = label;
+        item.append(strong, caption);
+        healthSummaryEl.appendChild(item);
+      });
+      const pct = healthSweep.total ? Math.round((healthSweep.done / healthSweep.total) * 100) : 0;
+      healthProgressEl.textContent = healthSweep.running
+        ? `در حال بررسی شبکه‌ها: ${healthSweep.done} از ${healthSweep.total}`
+        : (healthSweep.total ? `آخرین بررسی گروهی: ${healthSweep.done} از ${healthSweep.total} شبکه • ${pct}٪` : "هنوز بررسی گروهی انجام نشده است.");
+      healthProgressFillEl.style.width = pct + "%";
+      healthRunAllEl.disabled = healthSweep.running;
+      healthRunAllEl.textContent = healthSweep.running ? "در حال بررسی..." : "بررسی دوباره همه شبکه‌ها";
+      healthFilterBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.healthFilter === healthFilter));
+      const rows = allStations.filter((st) => healthFilter === "all" || getHealthCategory(st) === healthFilter);
+      healthResultsEl.replaceChildren();
+      rows.forEach((st) => {
+        const row = document.createElement("div");
+        row.className = "health-result";
+        const name = document.createElement("span");
+        name.className = "health-result-name";
+        name.textContent = st.name;
+        const state = document.createElement("span");
+        state.className = "health-result-state";
+        const result = stationHealth[String(st.id)];
+        if (healthInFlight.has(String(st.id))) {
+          state.textContent = "در حال بررسی...";
+          state.classList.add("wait");
+        } else if (result) {
+          state.textContent = result.message || (result.ok ? "سالم" : "دارای خطا");
+          state.classList.add(result.ok ? "ok" : (getHealthCategory(st) === "unknown" ? "wait" : "bad"));
+        } else {
+          state.textContent = "هنوز بررسی نشده";
+          state.classList.add("wait");
+        }
+        row.append(name, state);
+        healthResultsEl.appendChild(row);
+      });
+      if (!rows.length) {
+        const empty = document.createElement("div");
+        empty.className = "health-progress";
+        empty.textContent = "در این دسته موردی وجود ندارد.";
+        healthResultsEl.appendChild(empty);
+      }
+    }
+
+    async function runHealthSweep() {
+      if (healthSweep.running) return;
+      healthSweep.running = true;
+      healthSweep.done = 0;
+      healthSweep.total = allStations.length;
+      renderHealthDashboard();
+      const stations = [...allStations];
+      let nextIndex = 0;
+      const worker = async () => {
+        while (true) {
+          const index = nextIndex++;
+          if (index >= stations.length) return;
+          await requestStationHealth(stations[index]);
+          healthSweep.done++;
+          renderHealthDashboard();
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+      healthSweep.running = false;
+      renderHealthDashboard();
+    }
+
+    healthDashboardToggleEl.onclick = () => {
+      healthDashboardEl.hidden = !healthDashboardEl.hidden;
+      if (!healthDashboardEl.hidden) {
+        renderHealthDashboard();
+        healthDashboardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    };
+    healthDashboardCloseEl.onclick = () => { healthDashboardEl.hidden = true; };
+    healthRunAllEl.onclick = runHealthSweep;
+    healthFilterBtns.forEach((btn) => {
+      btn.onclick = () => { healthFilter = btn.dataset.healthFilter || "all"; renderHealthDashboard(); };
+    });
 
     function setFolded(state) {
       isFolded = state;
@@ -1409,20 +1620,18 @@
       } else {
         healthState.textContent = "هنوز بررسی نشده";
       }
-      healthButton.onclick = () => {
+      healthButton.disabled = healthInFlight.has(String(st.id));
+      healthButton.textContent = healthButton.disabled ? "در حال بررسی..." : "بررسی سلامت";
+      healthButton.onclick = async () => {
         if (healthButton.disabled) return;
-        const urls = buildStreamCandidates(st).filter((u) => !u.startsWith(PROXY_BASE)).slice(0, 2);
-        if (!urls.length) { healthState.textContent = "نشانی پخش موجود نیست"; return; }
         healthButton.disabled = true;
         healthButton.textContent = "در حال بررسی...";
         healthState.textContent = "در حال آزمون اتصال";
-        if (window.AndroidExo && typeof window.AndroidExo.checkStation === "function") {
-          window.AndroidExo.checkStation(st.id, JSON.stringify(urls));
-        } else {
-          healthButton.disabled = false;
-          healthButton.textContent = "بررسی سلامت";
-          healthState.textContent = "فقط در نسخه اندروید";
-        }
+        const result = await requestStationHealth(st);
+        healthState.textContent = result.message || "بررسی انجام شد";
+        healthState.className = "health-state " + (result.ok ? "ok" : (getHealthCategory(st) === "unknown" ? "" : "bad"));
+        healthButton.disabled = false;
+        healthButton.textContent = "بررسی سلامت";
       };
       healthRow.appendChild(healthButton);
       healthRow.appendChild(healthState);
@@ -1673,6 +1882,7 @@
     };
 
     renderStations();
+    renderHealthDashboard();
     loadApiStations(false);
   </script>
 </body>
