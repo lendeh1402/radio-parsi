@@ -94,9 +94,15 @@ class RadioPlaybackService : Service() {
             (averageLatency / 10000.0)
     }
 
+    private fun isServerInCooldown(url: String): Boolean {
+        val until = metricPrefs().getLong("${candidateMetricKey(url)}_cooldown_until", 0L)
+        return until > System.currentTimeMillis()
+    }
+
     private fun rankCandidates(urls: List<String>): List<String> =
         urls.withIndex().sortedWith(
-            compareByDescending<IndexedValue<String>> { serverScore(it.value) }
+            compareBy<IndexedValue<String>> { isServerInCooldown(it.value) }
+                .thenByDescending { serverScore(it.value) }
                 .thenBy { it.index }
         ).map { it.value }
 
@@ -111,6 +117,7 @@ class RadioPlaybackService : Service() {
             .putInt("${key}_ok", p.getInt("${key}_ok", 0) + 1)
             .putInt("${key}_samples", samples + 1)
             .putLong("${key}_latency", p.getLong("${key}_latency", 0L) + elapsed)
+            .remove("${key}_cooldown_until")
             .apply()
         candidateLatencyRecorded = true
     }
@@ -125,6 +132,7 @@ class RadioPlaybackService : Service() {
         p.edit()
             .putInt("${key}_fail", p.getInt("${key}_fail", 0) + 1)
             .putLong("${key}_stable", p.getLong("${key}_stable", 0L) + stable)
+            .putLong("${key}_cooldown_until", System.currentTimeMillis() + SERVER_COOLDOWN_MS)
             .apply()
         candidateFailureRecorded = true
         candidatePlayingSince = 0L
@@ -721,6 +729,7 @@ class RadioPlaybackService : Service() {
         private const val CANDIDATE_TIMEOUT_MS = 35000L
         private const val CANDIDATE_STALL_TIMEOUT_MS = 12000L
         private const val AUDIO_UNDERRUN_TIMEOUT_MS = 8000L
+        private const val SERVER_COOLDOWN_MS = 180000L
         private const val NETWORK_RETRY_INTERVAL_MS = 25000L
     }
 }
