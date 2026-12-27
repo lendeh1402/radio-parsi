@@ -325,7 +325,7 @@ class RadioPlaybackService : Service() {
         val timedIndex = currentIndex
         candidateTimeout = Runnable {
             if (player?.isPlaying != true && currentIndex == timedIndex) {
-                lastFailureDetail = "مهلت ۱۲ ثانیه‌ای اتصال تمام شد"
+                lastFailureDetail = "مهلت ۱۸ ثانیه‌ای اتصال تمام شد"
                 recordCandidateFailure(lastFailureDetail)
                 val timedHost = Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host ?: "نامشخص"
                 failureReports.add("${currentIndex + 1}) $timedHost: $lastFailureDetail")
@@ -664,8 +664,8 @@ class RadioPlaybackService : Service() {
     companion object {
         private const val CHANNEL_ID = "radio_parsi_playback"
         private const val NOTIFICATION_ID = 2401
-        private const val CANDIDATE_TIMEOUT_MS = 12000L
-        private const val CANDIDATE_STALL_TIMEOUT_MS = 9000L
+        private const val CANDIDATE_TIMEOUT_MS = 18000L
+        private const val CANDIDATE_STALL_TIMEOUT_MS = 18000L
         private const val NETWORK_RETRY_INTERVAL_MS = 25000L
     }
 }
