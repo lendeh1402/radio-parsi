@@ -26,6 +26,8 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 import androidx.core.app.NotificationCompat
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -288,6 +290,16 @@ class RadioPlaybackService : Service() {
             .setLoadControl(radioLoadControl)
             .setMediaSourceFactory(DefaultMediaSourceFactory(sharedDataSourceFactory))
             .build().also { exo ->
+            // Keep CPU and Wi-Fi active while the foreground radio service recovers
+            // from weak-network interruptions with the screen off.
+            exo.setWakeMode(C.WAKE_MODE_NETWORK)
+            exo.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                true
+            )
             exo.addAnalyticsListener(object : AnalyticsListener {
                 override fun onAudioUnderrun(
                     eventTime: AnalyticsListener.EventTime,
@@ -339,6 +351,11 @@ class RadioPlaybackService : Service() {
                 }
             })
         }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Ask Android to recreate this foreground service if the process is reclaimed.
+        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
