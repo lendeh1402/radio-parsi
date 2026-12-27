@@ -55,14 +55,14 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            cacheMode = WebSettings.LOAD_NO_CACHE
+            cacheMode = WebSettings.LOAD_DEFAULT
         }
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(ExoBridge(), "AndroidExo")
         bindService(Intent(this, RadioPlaybackService::class.java), connection, Context.BIND_AUTO_CREATE)
-        webView.clearCache(true)
-        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.5.2")
+        
+        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.5.3")
     }
 
     override fun onRecordingState(state: String, message: String) {
