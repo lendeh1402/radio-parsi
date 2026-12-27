@@ -29,6 +29,7 @@ import androidx.core.app.NotificationCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DataSpec
@@ -62,6 +63,8 @@ class RadioPlaybackService : Service() {
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private var candidateTimeout: Runnable? = null
     private var stallRecovery: Runnable? = null
+    private var audioUnderrunRecovery: Runnable? = null
+    private var lastAudioPositionAdvancingAt = 0L
     private var candidateHasPlayed = false
     private var candidateFailureRecorded = false
     private var candidateStartedAt = 0L
@@ -207,6 +210,29 @@ class RadioPlaybackService : Service() {
         stallRecovery = null
     }
 
+    private fun cancelAudioUnderrunRecovery() {
+        audioUnderrunRecovery?.let { timeoutHandler.removeCallbacks(it) }
+        audioUnderrunRecovery = null
+    }
+
+    private fun scheduleAudioUnderrunRecovery() {
+        if (!candidateHasPlayed || player?.playWhenReady != true || audioUnderrunRecovery != null) return
+        val stalledIndex = currentIndex
+        val underrunAt = System.currentTimeMillis()
+        audioUnderrunRecovery = Runnable {
+            audioUnderrunRecovery = null
+            val exo = player
+            if (exo != null && currentIndex == stalledIndex && candidateHasPlayed && playbackRequested && exo.playWhenReady && lastAudioPositionAdvancingAt < underrunAt) {
+                lastFailureDetail = "خروجی صوت پس از کمبود داده بیش از ۸ ثانیه بازیابی نشد"
+                recordCandidateFailure(lastFailureDetail)
+                val host = Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host ?: "نامشخص"
+                failureReports.add("${currentIndex + 1}) $host: $lastFailureDetail")
+                publish("صدای سرور قطع شده؛ تلاش برای سرور جایگزین...", false, false)
+                playNextCandidate()
+            }
+        }.also { timeoutHandler.postDelayed(it, AUDIO_UNDERRUN_TIMEOUT_MS) }
+    }
+
     private fun scheduleStallRecovery() {
         if (!candidateHasPlayed || player?.playWhenReady != true || stallRecovery != null) return
         val stalledIndex = currentIndex
@@ -246,6 +272,24 @@ class RadioPlaybackService : Service() {
             .setLoadControl(radioLoadControl)
             .setMediaSourceFactory(DefaultMediaSourceFactory(sharedDataSourceFactory))
             .build().also { exo ->
+            exo.addAnalyticsListener(object : AnalyticsListener {
+                override fun onAudioUnderrun(
+                    eventTime: AnalyticsListener.EventTime,
+                    bufferSize: Int,
+                    bufferSizeMs: Long,
+                    elapsedSinceLastFeedMs: Long
+                ) {
+                    scheduleAudioUnderrunRecovery()
+                }
+
+                override fun onAudioPositionAdvancing(
+                    eventTime: AnalyticsListener.EventTime,
+                    playoutStartSystemTimeMs: Long
+                ) {
+                    lastAudioPositionAdvancingAt = System.currentTimeMillis()
+                    cancelAudioUnderrunRecovery()
+                }
+            })
             exo.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (isPlaying) {
@@ -326,6 +370,8 @@ class RadioPlaybackService : Service() {
         candidatePlayingSince = 0L
         cancelCandidateTimeout()
         cancelStallRecovery()
+        cancelAudioUnderrunRecovery()
+        lastAudioPositionAdvancingAt = 0L
         publish("در حال اتصال", false, false)
         updateNotification()
         val timedIndex = currentIndex
@@ -584,6 +630,7 @@ class RadioPlaybackService : Service() {
         cancelNetworkRetry()
         cancelCandidateTimeout()
         cancelStallRecovery()
+        cancelAudioUnderrunRecovery()
         player?.stop()
         player?.clearMediaItems()
         lastError = false
@@ -661,6 +708,7 @@ class RadioPlaybackService : Service() {
         connectivityManager = null
         cancelCandidateTimeout()
         cancelStallRecovery()
+        cancelAudioUnderrunRecovery()
         recordingStop.set(true)
         player?.release()
         player = null
@@ -671,7 +719,8 @@ class RadioPlaybackService : Service() {
         private const val CHANNEL_ID = "radio_parsi_playback"
         private const val NOTIFICATION_ID = 2401
         private const val CANDIDATE_TIMEOUT_MS = 35000L
-        private const val CANDIDATE_STALL_TIMEOUT_MS = 40000L
+        private const val CANDIDATE_STALL_TIMEOUT_MS = 12000L
+        private const val AUDIO_UNDERRUN_TIMEOUT_MS = 8000L
         private const val NETWORK_RETRY_INTERVAL_MS = 25000L
     }
 }
