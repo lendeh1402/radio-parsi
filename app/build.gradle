@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 47
-        versionName '1.5.8' // silent ExoPlayer audio decode health checks
+        versionCode 48
+        versionName '1.5.9' // automatic fallback after sustained playback stalls
     }
 
     signingConfigs {
