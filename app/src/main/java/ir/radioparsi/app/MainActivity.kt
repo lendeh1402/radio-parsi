@@ -62,7 +62,7 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         webView.addJavascriptInterface(ExoBridge(), "AndroidExo")
         bindService(Intent(this, RadioPlaybackService::class.java), connection, Context.BIND_AUTO_CREATE)
         webView.clearCache(true)
-        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.4.6")
+        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.4.7")
     }
 
     override fun onRecordingState(state: String, message: String) {
@@ -175,6 +175,22 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
             runOnUiThread {
                 val service = radioService
                 if (service != null) service.startRecording(stationName, url, durationMinutes)
+                else webView.evaluateJavascript("window.onNativeRecordingState && window.onNativeRecordingState('error','سرویس ضبط آماده نیست')", null)
+            }
+        }
+        @JavascriptInterface
+        fun startRecordingCandidates(urlsJson: String, stationName: String, durationMinutes: Int) {
+            val urls = ArrayList<String>()
+            try {
+                val arr = JSONArray(urlsJson)
+                for (i in 0 until arr.length()) {
+                    val url = arr.optString(i, "")
+                    if (url.startsWith("http://") || url.startsWith("https://")) urls.add(url)
+                }
+            } catch (_: Exception) { }
+            runOnUiThread {
+                val service = radioService
+                if (service != null) service.startRecording(stationName, urls, durationMinutes)
                 else webView.evaluateJavascript("window.onNativeRecordingState && window.onNativeRecordingState('error','سرویس ضبط آماده نیست')", null)
             }
         }
