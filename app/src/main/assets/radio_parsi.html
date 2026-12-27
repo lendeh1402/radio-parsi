@@ -640,10 +640,10 @@
       <button id="healthDashboardClose" class="health-dashboard-close" type="button">بستن</button>
     </div>
     <div id="healthSummary" class="health-summary"></div>
-    <div id="healthProgress" class="health-progress">هنوز بررسی گروهی انجام نشده است.</div>
+    <div id="healthProgress" class="health-progress">آزمون پخش واقعی (دریافت و رمزگشایی صوت) هنوز انجام نشده است.</div>
     <div class="health-progress-track"><div id="healthProgressFill" class="health-progress-fill"></div></div>
     <div class="health-dashboard-actions">
-      <button id="healthRunAll" class="health-run-btn" type="button">بررسی همه شبکه‌ها</button>
+      <button id="healthRunAll" class="health-run-btn" type="button">آزمون صوت همه شبکه‌ها</button>
       <button class="health-filter-btn active" data-health-filter="all" type="button">همه</button>
       <button class="health-filter-btn" data-health-filter="ok" type="button">سالم</button>
       <button class="health-filter-btn" data-health-filter="bad" type="button">دارای خطا</button>
@@ -1183,7 +1183,7 @@
         renderHealthDashboard();
         return Promise.resolve(result);
       }
-      if (!window.AndroidExo || typeof window.AndroidExo.checkStation !== "function") {
+      if (!window.AndroidExo || typeof window.AndroidExo.checkStationAudio !== "function") {
         return Promise.resolve({ ok: false, message: "فقط در نسخه اندروید" });
       }
       healthInFlight.add(id);
@@ -1197,10 +1197,10 @@
           resolve(result);
           renderStations();
           renderHealthDashboard();
-        }, 12000);
+        }, 26000);
         healthWaiters.set(id, { resolve, timer });
         try {
-          window.AndroidExo.checkStation(id, JSON.stringify(urls));
+          window.AndroidExo.checkStationAudio(id, JSON.stringify(urls));
         } catch (_e) {
           clearTimeout(timer);
           healthWaiters.delete(id);
@@ -1250,10 +1250,10 @@
       const pct = healthSweep.total ? Math.round((healthSweep.done / healthSweep.total) * 100) : 0;
       healthProgressEl.textContent = healthSweep.running
         ? `در حال بررسی شبکه‌ها: ${healthSweep.done} از ${healthSweep.total}`
-        : (healthSweep.total ? `آخرین بررسی گروهی: ${healthSweep.done} از ${healthSweep.total} شبکه • ${pct}٪` : "هنوز بررسی گروهی انجام نشده است.");
+        : (healthSweep.total ? `آخرین بررسی گروهی: ${healthSweep.done} از ${healthSweep.total} شبکه • ${pct}٪` : "آزمون پخش واقعی (دریافت و رمزگشایی صوت) هنوز انجام نشده است.");
       healthProgressFillEl.style.width = pct + "%";
       healthRunAllEl.disabled = healthSweep.running;
-      healthRunAllEl.textContent = healthSweep.running ? "در حال بررسی..." : "بررسی دوباره همه شبکه‌ها";
+      healthRunAllEl.textContent = healthSweep.running ? "در حال بررسی..." : "آزمون دوباره همه شبکه‌ها";
       healthFilterBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.healthFilter === healthFilter));
       const rows = allStations.filter((st) => healthFilter === "all" || getHealthCategory(st) === healthFilter);
       healthResultsEl.replaceChildren();
@@ -1610,7 +1610,7 @@
       const healthButton = document.createElement("button");
       healthButton.type = "button";
       healthButton.className = "health-check-btn";
-      healthButton.textContent = "بررسی سلامت";
+      healthButton.textContent = "آزمون صوت";
       const healthState = document.createElement("span");
       healthState.className = "health-state";
       const savedHealth = stationHealth[st.id];
@@ -1621,7 +1621,7 @@
         healthState.textContent = "هنوز بررسی نشده";
       }
       healthButton.disabled = healthInFlight.has(String(st.id));
-      healthButton.textContent = healthButton.disabled ? "در حال بررسی..." : "بررسی سلامت";
+      healthButton.textContent = healthButton.disabled ? "در حال بررسی..." : "آزمون صوت";
       healthButton.onclick = async () => {
         if (healthButton.disabled) return;
         healthButton.disabled = true;
@@ -1631,7 +1631,7 @@
         healthState.textContent = result.message || "بررسی انجام شد";
         healthState.className = "health-state " + (result.ok ? "ok" : (getHealthCategory(st) === "unknown" ? "" : "bad"));
         healthButton.disabled = false;
-        healthButton.textContent = "بررسی سلامت";
+        healthButton.textContent = "آزمون صوت";
       };
       healthRow.appendChild(healthButton);
       healthRow.appendChild(healthState);
