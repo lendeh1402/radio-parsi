@@ -129,10 +129,14 @@ class RadioPlaybackService : Service() {
         val p = metricPrefs()
         val stable = if (candidatePlayingSince > 0L)
             ((System.currentTimeMillis() - candidatePlayingSince) / 1000L).coerceAtLeast(0L) else 0L
+        val failureStreak = (p.getInt("${key}_failure_streak", 0) + 1).coerceAtMost(10)
+        val cooldownMultiplier = 1L shl (failureStreak - 1).coerceAtMost(4)
+        val cooldownMs = (SERVER_COOLDOWN_MS * cooldownMultiplier).coerceAtMost(MAX_SERVER_COOLDOWN_MS)
         p.edit()
             .putInt("${key}_fail", p.getInt("${key}_fail", 0) + 1)
+            .putInt("${key}_failure_streak", failureStreak)
             .putLong("${key}_stable", p.getLong("${key}_stable", 0L) + stable)
-            .putLong("${key}_cooldown_until", System.currentTimeMillis() + SERVER_COOLDOWN_MS)
+            .putLong("${key}_cooldown_until", System.currentTimeMillis() + cooldownMs)
             .apply()
         candidateFailureRecorded = true
         candidatePlayingSince = 0L
@@ -144,7 +148,11 @@ class RadioPlaybackService : Service() {
         val key = candidateMetricKey(url)
         val p = metricPrefs()
         val stable = ((System.currentTimeMillis() - candidatePlayingSince) / 1000L).coerceAtLeast(0L)
-        p.edit().putLong("${key}_stable", p.getLong("${key}_stable", 0L) + stable).apply()
+        val editor = p.edit().putLong("${key}_stable", p.getLong("${key}_stable", 0L) + stable)
+        if (stable >= STABLE_SESSION_RESET_SECONDS) {
+            editor.putInt("${key}_failure_streak", 0)
+        }
+        editor.apply()
         candidatePlayingSince = 0L
     }
 
@@ -730,6 +738,8 @@ class RadioPlaybackService : Service() {
         private const val CANDIDATE_STALL_TIMEOUT_MS = 12000L
         private const val AUDIO_UNDERRUN_TIMEOUT_MS = 8000L
         private const val SERVER_COOLDOWN_MS = 180000L
+        private const val MAX_SERVER_COOLDOWN_MS = 1800000L
+        private const val STABLE_SESSION_RESET_SECONDS = 120L
         private const val NETWORK_RETRY_INTERVAL_MS = 25000L
     }
 }
