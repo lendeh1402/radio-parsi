@@ -259,27 +259,10 @@ class RadioPlaybackService : Service() {
             setRequestProperty("Accept", "audio/*, application/vnd.apple.mpegurl, application/x-mpegURL, */*")
             setRequestProperty("Accept-Language", "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7")
             setRequestProperty("Icy-MetaData", "0")
-            val source = URL(sourcePlaylistUrl)
-            val sourceHost = source.host.lowercase()
-            // Use the official site context expected by each broadcaster CDN.
-            // Sending the playlist URL itself as Referer caused segment requests
-            // to be rejected by some CDN configurations with HTTP 403.
-            val referer = when {
-                sourceHost.endsWith("telewebion.ir") || sourceHost.endsWith("telewebion.com") ->
-                    "https://telewebion.ir/"
-                sourceHost.endsWith("iranseda.ir") || sourceHost.endsWith("irib.ir") ->
-                    "https://radio.iranseda.ir/"
-                else -> source.toExternalForm()
-            }
-            val origin = when {
-                sourceHost.endsWith("telewebion.ir") || sourceHost.endsWith("telewebion.com") ->
-                    "https://telewebion.ir"
-                sourceHost.endsWith("iranseda.ir") || sourceHost.endsWith("irib.ir") ->
-                    "https://radio.iranseda.ir"
-                else -> source.protocol + "://" + source.host
-            }
-            setRequestProperty("Referer", referer)
-            setRequestProperty("Origin", origin)
+            // Match the native ExoPlayer request context used by playback.
+            // Playback succeeds for these stations without Referer/Origin; forcing
+            // a guessed website origin here can trigger CDN anti-hotlink HTTP 403.
+
         }
 
     private fun recordDirect(url: String, output: java.io.OutputStream, deadline: Long) {
