@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 62
-        versionName '1.7.3' // Shiraz bilingual in-app background
+        versionCode 63
+        versionName '1.7.4' // vivid background and readable overlay
     }
 
     signingConfigs {
