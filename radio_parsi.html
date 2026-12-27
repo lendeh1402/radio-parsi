@@ -517,6 +517,7 @@
       cursor: pointer;
     }
 
+    .record-duration{background:#162233;color:#f8fafc;border:1px solid #10b981;border-radius:12px;padding:10px 6px;font:inherit;max-width:112px}.record-btn{background:#7f1d1d;color:#fff;border:1px solid #ef4444;border-radius:12px;padding:10px 12px;font:inherit;font-weight:700}.record-btn.recording{background:#991b1b;animation:recordPulse 1.4s infinite}@keyframes recordPulse{50%{opacity:.68}}
     .download-btn {
       background: rgba(56, 189, 248, 0.16);
       color: #7dd3fc;
@@ -623,7 +624,9 @@
     <div class="player-controls">
       <button id="stopBtn" class="stop-btn" type="button">توقف</button>
       <button id="switchServerBtn" class="server-btn" type="button">تغییر سرور</button>
-      <button id="downloadBtn" class="download-btn" type="button">دانلود استریم</button>
+      <select id="recordDuration" class="record-duration" aria-label="مدت ضبط"><option value="15">۱۵ دقیقه</option><option value="30" selected>۳۰ دقیقه</option><option value="60">۶۰ دقیقه</option><option value="120">۱۲۰ دقیقه</option></select>
+      <button id="recordBtn" class="record-btn" type="button">شروع ضبط</button>
+      <button id="downloadBtn" class="download-btn" type="button">دانلود فایل</button>
       <span id="statusDot" class="status-dot"></span>
     </div>
   </footer>
@@ -1005,7 +1008,7 @@
       renderStations();
     };
 
-    window.onNativeDownloadResult = function(success, message) {
+    window.onNativeRecordingState = function(state, message) {\n      const button = document.getElementById("recordBtn");\n      if (button) { button.textContent = state === "recording" ? "پایان ضبط" : "شروع ضبط"; button.classList.toggle("recording", state === "recording" || state === "stopping"); }\n      playerStatusEl.textContent = String(message || "");\n    };\n\n    window.onNativeDownloadResult = function(success, message) {
       playerStatusEl.textContent = String(message || (success ? "دانلود به Downloads اضافه شد" : "دانلود انجام نشد"));
     };
 
@@ -1025,7 +1028,7 @@
     const playerStatusEl = document.getElementById("playerStatus");
     const stopBtn = document.getElementById("stopBtn");
     const switchServerBtn = document.getElementById("switchServerBtn");
-    const downloadBtn = document.getElementById("downloadBtn");
+    const downloadBtn = document.getElementById("downloadBtn");\n    const recordBtn = document.getElementById("recordBtn");\n    const recordDurationEl = document.getElementById("recordDuration");
     const statusDotEl = document.getElementById("statusDot");
 
     function normalizeStationList(input) {
@@ -1561,6 +1564,16 @@
       }
       const nextIdx = (currentCandidateIndex + 1) % currentCandidates.length;
       tryPlayCandidate(currentStation, currentCandidates, nextIdx);
+    };
+
+    recordBtn.onclick = () => {
+      if (!currentStation || !currentCandidates[currentCandidateIndex]) { playerStatusEl.textContent = "ابتدا یک شبکه را انتخاب و پخش کنید"; return; }
+      if (recordBtn.classList.contains("recording")) { if (window.AndroidExo && window.AndroidExo.stopRecording) window.AndroidExo.stopRecording(); return; }
+      const duration = Math.max(1, Math.min(120, Number(recordDurationEl.value) || 30));
+      if (window.AndroidExo && window.AndroidExo.startRecording) {
+        playerStatusEl.textContent = "در حال آماده‌سازی ضبط...";
+        window.AndroidExo.startRecording(currentCandidates[currentCandidateIndex], currentStation.name, duration);
+      } else playerStatusEl.textContent = "ضبط فقط در نسخه اندروید پشتیبانی می‌شود";
     };
 
     downloadBtn.onclick = () => {
