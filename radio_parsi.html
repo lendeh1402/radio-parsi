@@ -1580,7 +1580,7 @@
       const duration = Math.max(1, Math.min(120, Number(recordDurationEl.value) || 30));
       if (window.AndroidExo && window.AndroidExo.startRecording) {
         playerStatusEl.textContent = "در حال آماده‌سازی ضبط...";
-        window.AndroidExo.startRecordingCandidates(JSON.stringify(currentCandidates), currentStation.name, duration);
+        window.AndroidExo.startRecording(currentCandidates[currentCandidateIndex], currentStation.name, duration);
       } else playerStatusEl.textContent = "ضبط فقط در نسخه اندروید پشتیبانی می‌شود";
     };
 
