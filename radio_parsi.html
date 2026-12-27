@@ -344,6 +344,12 @@
       direction: ltr;
     }
 
+    .health-row{display:flex;align-items:center;gap:8px;min-height:28px;font-size:11px;color:var(--muted)}
+    .health-check-btn{background:rgba(56,189,248,.12);color:#7dd3fc;border:1px solid rgba(56,189,248,.35);border-radius:9px;padding:5px 10px;font:inherit;cursor:pointer}
+    .health-check-btn:disabled{opacity:.6;cursor:wait}
+    .health-state{font-weight:700}
+    .health-state.ok{color:#6ee7b7}
+    .health-state.bad{color:#fca5a5}
     .station-meta {
       font-size: 12px;
       color: var(--muted);
@@ -1099,6 +1105,11 @@
     let playTimer = null;
     let attemptToken = 0;
     let nativeIsPlaying = false;
+    const stationHealth = {};
+    window.onNativeStationHealth = function(stationId, ok, message) {
+      stationHealth[String(stationId)] = { ok: Boolean(ok), message: String(message || "") };
+      renderStations();
+    };
 
     function setFolded(state) {
       isFolded = state;
@@ -1383,6 +1394,39 @@
       meta.className = "station-meta";
       meta.textContent = `${st.country}${st.tags ? " • " + st.tags : ""}`;
 
+      const healthRow = document.createElement("div");
+      healthRow.className = "health-row";
+      const healthButton = document.createElement("button");
+      healthButton.type = "button";
+      healthButton.className = "health-check-btn";
+      healthButton.textContent = "بررسی سلامت";
+      const healthState = document.createElement("span");
+      healthState.className = "health-state";
+      const savedHealth = stationHealth[st.id];
+      if (savedHealth) {
+        healthState.textContent = savedHealth.message;
+        healthState.classList.add(savedHealth.ok ? "ok" : "bad");
+      } else {
+        healthState.textContent = "هنوز بررسی نشده";
+      }
+      healthButton.onclick = () => {
+        if (healthButton.disabled) return;
+        const urls = buildStreamCandidates(st).filter((u) => !u.startsWith(PROXY_BASE)).slice(0, 2);
+        if (!urls.length) { healthState.textContent = "نشانی پخش موجود نیست"; return; }
+        healthButton.disabled = true;
+        healthButton.textContent = "در حال بررسی...";
+        healthState.textContent = "در حال آزمون اتصال";
+        if (window.AndroidExo && typeof window.AndroidExo.checkStation === "function") {
+          window.AndroidExo.checkStation(st.id, JSON.stringify(urls));
+        } else {
+          healthButton.disabled = false;
+          healthButton.textContent = "بررسی سلامت";
+          healthState.textContent = "فقط در نسخه اندروید";
+        }
+      };
+      healthRow.appendChild(healthButton);
+      healthRow.appendChild(healthState);
+
       const actions = document.createElement("div");
       actions.className = "station-actions";
 
@@ -1408,6 +1452,7 @@
 
       card.appendChild(topRow);
       card.appendChild(meta);
+      card.appendChild(healthRow);
       card.appendChild(actions);
       return card;
     }
