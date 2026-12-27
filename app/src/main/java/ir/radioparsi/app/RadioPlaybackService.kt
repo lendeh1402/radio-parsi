@@ -62,6 +62,80 @@ class RadioPlaybackService : Service() {
     private var candidateTimeout: Runnable? = null
     private var stallRecovery: Runnable? = null
     private var candidateHasPlayed = false
+    private var candidateFailureRecorded = false
+    private var candidateStartedAt = 0L
+    private var candidatePlayingSince = 0L
+    private var candidateLatencyRecorded = false
+
+    private fun candidateMetricKey(url: String): String {
+        val host = try { Uri.parse(url).host?.lowercase().orEmpty() } catch (_: Exception) { "" }
+        val station = stationTitle.trim().lowercase().replace(Regex("\\s+"), "_")
+        return "metric_${station}_${host}".take(180)
+    }
+
+    private fun metricPrefs() = getSharedPreferences("radio_server_metrics", MODE_PRIVATE)
+
+    private fun serverScore(url: String): Double {
+        val p = metricPrefs()
+        val key = candidateMetricKey(url)
+        val successes = p.getInt("${key}_ok", 0)
+        val failures = p.getInt("${key}_fail", 0)
+        val latency = p.getLong("${key}_latency", 0L)
+        val samples = p.getInt("${key}_samples", 0)
+        val stableSeconds = p.getLong("${key}_stable", 0L)
+        if (successes == 0 && failures == 0) return 0.0
+        val averageLatency = if (samples > 0) latency.toDouble() / samples else 15000.0
+        return successes * 3.0 - failures * 4.0 +
+            (stableSeconds.coerceAtMost(1800L) / 60.0) -
+            (averageLatency / 10000.0)
+    }
+
+    private fun rankCandidates(urls: List<String>): List<String> =
+        urls.withIndex().sortedWith(
+            compareByDescending<IndexedValue<String>> { serverScore(it.value) }
+                .thenBy { it.index }
+        ).map { it.value }
+
+    private fun recordCandidateSuccess() {
+        if (candidateLatencyRecorded) return
+        val url = candidates.getOrNull(currentIndex) ?: return
+        val key = candidateMetricKey(url)
+        val p = metricPrefs()
+        val elapsed = (System.currentTimeMillis() - candidateStartedAt).coerceAtLeast(0L)
+        val samples = p.getInt("${key}_samples", 0)
+        p.edit()
+            .putInt("${key}_ok", p.getInt("${key}_ok", 0) + 1)
+            .putInt("${key}_samples", samples + 1)
+            .putLong("${key}_latency", p.getLong("${key}_latency", 0L) + elapsed)
+            .apply()
+        candidateLatencyRecorded = true
+    }
+
+    private fun recordCandidateFailure(detail: String) {
+        if (candidateFailureRecorded) return
+        val url = candidates.getOrNull(currentIndex) ?: return
+        val key = candidateMetricKey(url)
+        val p = metricPrefs()
+        val stable = if (candidatePlayingSince > 0L)
+            ((System.currentTimeMillis() - candidatePlayingSince) / 1000L).coerceAtLeast(0L) else 0L
+        p.edit()
+            .putInt("${key}_fail", p.getInt("${key}_fail", 0) + 1)
+            .putLong("${key}_stable", p.getLong("${key}_stable", 0L) + stable)
+            .apply()
+        candidateFailureRecorded = true
+        candidatePlayingSince = 0L
+    }
+
+    private fun recordStableSession() {
+        if (candidatePlayingSince <= 0L) return
+        val url = candidates.getOrNull(currentIndex) ?: return
+        val key = candidateMetricKey(url)
+        val p = metricPrefs()
+        val stable = ((System.currentTimeMillis() - candidatePlayingSince) / 1000L).coerceAtLeast(0L)
+        p.edit().putLong("${key}_stable", p.getLong("${key}_stable", 0L) + stable).apply()
+        candidatePlayingSince = 0L
+    }
+
     private var playbackRequested = false
     private var waitingForNetwork = false
     private var retryWhenNetworkReturns: Runnable? = null
@@ -140,6 +214,7 @@ class RadioPlaybackService : Service() {
             val exo = player
             if (exo != null && currentIndex == stalledIndex && candidateHasPlayed && exo.playWhenReady && !exo.isPlaying && exo.playbackState == Player.STATE_BUFFERING) {
                 lastFailureDetail = "دریافت صدا پس از شروع پخش متوقف شد"
+                recordCandidateFailure(lastFailureDetail)
                 val host = Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host ?: "نامشخص"
                 failureReports.add("${currentIndex + 1}) $host: $lastFailureDetail")
                 publish("ارتباط ناپایدار است؛ تلاش برای سرور جایگزین...", false, false)
@@ -168,7 +243,11 @@ class RadioPlaybackService : Service() {
             exo.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (isPlaying) {
-                        candidateHasPlayed = true
+                        if (!candidateHasPlayed) {
+                            candidateHasPlayed = true
+                            candidatePlayingSince = System.currentTimeMillis()
+                            recordCandidateSuccess()
+                        }
                         cancelCandidateTimeout()
                         cancelStallRecovery()
                         lastError = false
@@ -187,6 +266,7 @@ class RadioPlaybackService : Service() {
                     cancelStallRecovery()
                     val failedHost = Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host ?: "نامشخص"
                     lastFailureDetail = describePlaybackError(error)
+                    recordCandidateFailure(lastFailureDetail)
                     failureReports.add("${currentIndex + 1}) $failedHost: $lastFailureDetail")
                     publish("خطای سرور ${currentIndex + 1} از ${candidates.size}: $failedHost • $lastFailureDetail", false, false)
                     playNextCandidate()
@@ -210,7 +290,7 @@ class RadioPlaybackService : Service() {
         waitingForNetwork = false
         cancelNetworkRetry()
         stationTitle = title
-        candidates = urls
+        candidates = if (startIndex <= 0) rankCandidates(urls) else urls
         currentIndex = startIndex.coerceAtLeast(0)
         lastError = false
         lastFailureDetail = ""
@@ -234,6 +314,10 @@ class RadioPlaybackService : Service() {
         }
         val url = candidates[currentIndex]
         candidateHasPlayed = false
+        candidateFailureRecorded = false
+        candidateLatencyRecorded = false
+        candidateStartedAt = System.currentTimeMillis()
+        candidatePlayingSince = 0L
         cancelCandidateTimeout()
         cancelStallRecovery()
         publish("در حال اتصال", false, false)
@@ -242,6 +326,7 @@ class RadioPlaybackService : Service() {
         candidateTimeout = Runnable {
             if (player?.isPlaying != true && currentIndex == timedIndex) {
                 lastFailureDetail = "مهلت ۱۲ ثانیه‌ای اتصال تمام شد"
+                recordCandidateFailure(lastFailureDetail)
                 val timedHost = Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host ?: "نامشخص"
                 failureReports.add("${currentIndex + 1}) $timedHost: $lastFailureDetail")
                 playNextCandidate()
@@ -269,6 +354,7 @@ class RadioPlaybackService : Service() {
 
     fun switchServer() {
         if (candidates.isEmpty()) return
+        recordStableSession()
         cancelStallRecovery()
         currentIndex = (currentIndex + 1) % candidates.size
         lastError = false
@@ -486,6 +572,7 @@ class RadioPlaybackService : Service() {
     }
 
     fun stopRadio() {
+        recordStableSession()
         playbackRequested = false
         waitingForNetwork = false
         cancelNetworkRetry()
