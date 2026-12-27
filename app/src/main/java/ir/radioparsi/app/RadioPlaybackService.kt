@@ -2,6 +2,10 @@ package ir.radioparsi.app
 
 import android.app.Notification
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -58,6 +62,63 @@ class RadioPlaybackService : Service() {
     private var candidateTimeout: Runnable? = null
     private var stallRecovery: Runnable? = null
     private var candidateHasPlayed = false
+    private var playbackRequested = false
+    private var waitingForNetwork = false
+    private var retryWhenNetworkReturns: Runnable? = null
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    private fun cancelNetworkRetry() {
+        retryWhenNetworkReturns?.let { timeoutHandler.removeCallbacks(it) }
+        retryWhenNetworkReturns = null
+    }
+
+    private fun retryPlaybackAfterNetworkReturns() {
+        if (!playbackRequested || !waitingForNetwork || candidates.isEmpty()) return
+        cancelNetworkRetry()
+        waitingForNetwork = false
+        currentIndex = 0
+        failureReports.clear()
+        lastFailureDetail = ""
+        lastError = false
+        publish("اینترنت برگشته؛ اتصال دوباره در حال انجام است...", false, false)
+        playCurrent()
+    }
+
+    private fun waitForNetworkAndRetry() {
+        waitingForNetwork = true
+        lastError = true
+        publish("همه سرورها موقتاً در دسترس نیستند؛ منتظر بازگشت اینترنت...", false, true)
+        updateNotification()
+        cancelNetworkRetry()
+        retryWhenNetworkReturns = Runnable {
+            retryWhenNetworkReturns = null
+            if (playbackRequested && waitingForNetwork) retryPlaybackAfterNetworkReturns()
+        }.also { timeoutHandler.postDelayed(it, NETWORK_RETRY_INTERVAL_MS) }
+    }
+
+    private fun registerNetworkMonitor() {
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        connectivityManager = manager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                timeoutHandler.post { retryPlaybackAfterNetworkReturns() }
+            }
+        }
+        networkCallback = callback
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                manager.registerDefaultNetworkCallback(callback)
+            } else {
+                val request = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build()
+                manager.registerNetworkCallback(request, callback)
+            }
+        } catch (_: Exception) {
+            networkCallback = null
+        }
+    }
     @Volatile private var recordingStop = AtomicBoolean(false)
     @Volatile private var recordingThread: Thread? = null
 
@@ -90,6 +151,7 @@ class RadioPlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        registerNetworkMonitor()
         // Use Android's configured network resolver. DoH endpoints were unreachable
         // on the tested carrier, so do not force Google/Cloudflare DNS here.
         // Playback and recording must use the exact same HTTP stack and user-agent.
@@ -144,6 +206,9 @@ class RadioPlaybackService : Service() {
     }
 
     fun playCandidates(title: String, urls: List<String>, startIndex: Int) {
+        playbackRequested = true
+        waitingForNetwork = false
+        cancelNetworkRetry()
         stationTitle = title
         candidates = urls
         currentIndex = startIndex.coerceAtLeast(0)
@@ -197,8 +262,8 @@ class RadioPlaybackService : Service() {
         } else {
             lastError = true
             val report = failureReports.joinToString(" | ").take(420)
-            publish(if (report.isBlank()) "اتصال ناموفق بود؛ سرور را تغییر دهید" else "گزارش سرورها: " + report, false, true)
-            stopForeground(true)
+            publish(if (report.isBlank()) "اتصال ناموفق بود؛ تلاش مجدد ادامه دارد" else "گزارش سرورها: " + report + " • تلاش مجدد پس از بازگشت اینترنت", false, true)
+            waitForNetworkAndRetry()
         }
     }
 
@@ -421,6 +486,9 @@ class RadioPlaybackService : Service() {
     }
 
     fun stopRadio() {
+        playbackRequested = false
+        waitingForNetwork = false
+        cancelNetworkRetry()
         cancelCandidateTimeout()
         cancelStallRecovery()
         player?.stop()
@@ -491,6 +559,13 @@ class RadioPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        playbackRequested = false
+        cancelNetworkRetry()
+        networkCallback?.let { callback ->
+            try { connectivityManager?.unregisterNetworkCallback(callback) } catch (_: Exception) {}
+        }
+        networkCallback = null
+        connectivityManager = null
         cancelCandidateTimeout()
         cancelStallRecovery()
         recordingStop.set(true)
@@ -504,5 +579,6 @@ class RadioPlaybackService : Service() {
         private const val NOTIFICATION_ID = 2401
         private const val CANDIDATE_TIMEOUT_MS = 12000L
         private const val CANDIDATE_STALL_TIMEOUT_MS = 9000L
+        private const val NETWORK_RETRY_INTERVAL_MS = 25000L
     }
 }
