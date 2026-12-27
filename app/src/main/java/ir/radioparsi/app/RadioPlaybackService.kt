@@ -271,25 +271,13 @@ class RadioPlaybackService : Service() {
     // Reuse the exact HTTP factory injected into ExoPlayer playback.
     private fun recorderDataSource(): DataSource = sharedHttpFactory.createDataSource()
 
-    private fun hlsRequestSpec(url: String, playlistUrl: String): DataSpec {
-        val playlist = Uri.parse(playlistUrl)
-        val origin = buildString {
-            append(playlist.scheme ?: "https")
-            append("://")
-            append(playlist.host ?: "")
-            if (playlist.port != -1) append(":").append(playlist.port)
-        }
-        val headers = linkedMapOf(
-            "Accept" to "*/*",
-            "Icy-MetaData" to "0",
-            "Referer" to playlistUrl
-        )
-        if (playlist.host != null) headers["Origin"] = origin
-        return DataSpec.Builder()
+    // Match ExoPlayer's own HLS requests exactly. Do not inject Referer or Origin:
+    // some IRIB/CDN edge nodes reject recorder requests when these differ from
+    // the headers used by the active player.
+    private fun hlsRequestSpec(url: String, playlistUrl: String): DataSpec =
+        DataSpec.Builder()
             .setUri(Uri.parse(url))
-            .setHttpRequestHeaders(headers)
             .build()
-    }
 
     private fun readHls(url: String, sourcePlaylistUrl: String): List<String> {
         val source = recorderDataSource()
