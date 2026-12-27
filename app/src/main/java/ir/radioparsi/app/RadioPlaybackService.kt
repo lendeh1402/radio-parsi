@@ -29,6 +29,8 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 
@@ -44,6 +46,7 @@ class RadioPlaybackService : Service() {
 
     private val binder = LocalBinder()
     private var player: ExoPlayer? = null
+    private lateinit var sharedHttpFactory: DefaultHttpDataSource.Factory
     private var listener: PlaybackListener? = null
     private var candidates: List<String> = emptyList()
     private var currentIndex = 0
@@ -66,7 +69,17 @@ class RadioPlaybackService : Service() {
         createNotificationChannel()
         // Use Android's configured network resolver. DoH endpoints were unreachable
         // on the tested carrier, so do not force Google/Cloudflare DNS here.
-        player = ExoPlayer.Builder(this).build().also { exo ->
+        // Playback and recording must use the exact same HTTP stack and user-agent.
+        sharedHttpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(Util.getUserAgent(this, "RadioParsi"))
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(25000)
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(mapOf("Accept" to "*/*", "Icy-MetaData" to "0"))
+        val sharedDataSourceFactory = DefaultDataSource.Factory(this, sharedHttpFactory)
+        player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(sharedDataSourceFactory))
+            .build().also { exo ->
             exo.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (isPlaying) {
@@ -255,21 +268,33 @@ class RadioPlaybackService : Service() {
         }
     }
 
-    // Use the same Media3 HTTP stack and user-agent family as ExoPlayer playback.
-    // This avoids the separate HttpURLConnection behavior that caused recording
-    // requests to differ from successful playback requests.
-    private fun recorderDataSource(): DataSource =
-        DefaultHttpDataSource.Factory()
-            .setUserAgent(Util.getUserAgent(this, "ExoPlayer"))
-            .setConnectTimeoutMs(15000)
-            .setReadTimeoutMs(25000)
-            .setAllowCrossProtocolRedirects(true)
-            .createDataSource()
+    // Reuse the exact HTTP factory injected into ExoPlayer playback.
+    private fun recorderDataSource(): DataSource = sharedHttpFactory.createDataSource()
+
+    private fun hlsRequestSpec(url: String, playlistUrl: String): DataSpec {
+        val playlist = Uri.parse(playlistUrl)
+        val origin = buildString {
+            append(playlist.scheme ?: "https")
+            append("://")
+            append(playlist.host ?: "")
+            if (playlist.port != -1) append(":").append(playlist.port)
+        }
+        val headers = linkedMapOf(
+            "Accept" to "*/*",
+            "Icy-MetaData" to "0",
+            "Referer" to playlistUrl
+        )
+        if (playlist.host != null) headers["Origin"] = origin
+        return DataSpec.Builder()
+            .setUri(Uri.parse(url))
+            .setHttpRequestHeaders(headers)
+            .build()
+    }
 
     private fun readHls(url: String, sourcePlaylistUrl: String): List<String> {
         val source = recorderDataSource()
         try {
-            source.open(DataSpec(Uri.parse(url)))
+            source.open(hlsRequestSpec(url, sourcePlaylistUrl))
             val output = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(16384)
             while (true) {
@@ -288,7 +313,7 @@ class RadioPlaybackService : Service() {
     private fun writeSegment(url: String, output: java.io.OutputStream, sourcePlaylistUrl: String) {
         val source = recorderDataSource()
         try {
-            source.open(DataSpec(Uri.parse(url)))
+            source.open(hlsRequestSpec(url, sourcePlaylistUrl))
             val buffer = ByteArray(32768)
             while (true) {
                 if (recordingStop.get()) break
@@ -339,13 +364,15 @@ class RadioPlaybackService : Service() {
         // Preserve the station's original playlist as Referer/Origin for all HLS requests.
         val sourcePlaylistUrl = url
         var mediaUrl = url
-        var lines = readHls(mediaUrl, sourcePlaylistUrl)
+        var activePlaylistUrl = url
+        var lines = readHls(mediaUrl, activePlaylistUrl)
         if (lines.none { it.startsWith("#EXTINF") }) {
             val variants = lines.indices.filter { lines[it].startsWith("#EXT-X-STREAM-INF") && it + 1 < lines.size }
             if (variants.isEmpty()) throw IllegalStateException("فهرست HLS معتبر پیدا نشد")
             val best = variants.maxByOrNull { Regex("BANDWIDTH=(\\d+)").find(lines[it])?.groupValues?.get(1)?.toLongOrNull() ?: 0L }!!
             mediaUrl = URL(URL(mediaUrl), lines[best + 1].trim()).toString()
-            lines = readHls(mediaUrl, sourcePlaylistUrl)
+            activePlaylistUrl = mediaUrl
+            lines = readHls(mediaUrl, activePlaylistUrl)
         }
         val downloaded = HashSet<String>()
         var mapWritten = false
@@ -357,17 +384,17 @@ class RadioPlaybackService : Service() {
             val map = lines.firstOrNull { it.startsWith("#EXT-X-MAP:") }
             if (map != null && !mapWritten) {
                 val init = Regex("URI=\"([^\"]+)\"").find(map)?.groupValues?.get(1) ?: throw IllegalStateException("بخش آغازین HLS شناسایی نشد")
-                writeSegment(URL(base, init).toString(), output, sourcePlaylistUrl)
+                writeSegment(URL(base, init).toString(), output, activePlaylistUrl)
                 mapWritten = true
             }
             for (segment in lines.filter { it.isNotBlank() && !it.startsWith("#") }) {
                 if (recordingStop.get() || System.currentTimeMillis() >= deadline) break
                 val absolute = URL(base, segment.trim()).toString()
-                if (downloaded.add(absolute)) { writeSegment(absolute, output, sourcePlaylistUrl); anySegment = true }
+                if (downloaded.add(absolute)) { writeSegment(absolute, output, activePlaylistUrl); anySegment = true }
             }
             if (lines.any { it.startsWith("#EXT-X-ENDLIST") } || recordingStop.get() || System.currentTimeMillis() >= deadline) break
             Thread.sleep(1800)
-            lines = readHls(mediaUrl, sourcePlaylistUrl)
+            lines = readHls(mediaUrl, activePlaylistUrl)
         }
         if (!anySegment) throw IllegalStateException("در مدت ضبط هیچ قطعه صوتی دریافت نشد")
     }
