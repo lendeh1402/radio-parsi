@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 46
-        versionName '1.5.7' // station health dashboard and batch checks
+        versionCode 47
+        versionName '1.5.8' // silent ExoPlayer audio decode health checks
     }
 
     signingConfigs {
