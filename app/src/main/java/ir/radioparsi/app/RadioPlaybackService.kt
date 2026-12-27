@@ -37,6 +37,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultLoadControl
 
 class RadioPlaybackService : Service() {
     interface PlaybackListener {
@@ -232,12 +233,16 @@ class RadioPlaybackService : Service() {
         // Playback and recording must use the exact same HTTP stack and user-agent.
         sharedHttpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(Util.getUserAgent(this, "RadioParsi"))
-            .setConnectTimeoutMs(15000)
-            .setReadTimeoutMs(25000)
+            .setConnectTimeoutMs(25000)
+            .setReadTimeoutMs(45000)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(mapOf("Accept" to "*/*", "Icy-MetaData" to "0"))
         val sharedDataSourceFactory = DefaultDataSource.Factory(this, sharedHttpFactory)
+        player = val radioLoadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(30000, 90000, 5000, 12000)
+            .build()
         player = ExoPlayer.Builder(this)
+            .setLoadControl(radioLoadControl)
             .setMediaSourceFactory(DefaultMediaSourceFactory(sharedDataSourceFactory))
             .build().also { exo ->
             exo.addListener(object : Player.Listener {
@@ -664,8 +669,8 @@ class RadioPlaybackService : Service() {
     companion object {
         private const val CHANNEL_ID = "radio_parsi_playback"
         private const val NOTIFICATION_ID = 2401
-        private const val CANDIDATE_TIMEOUT_MS = 18000L
-        private const val CANDIDATE_STALL_TIMEOUT_MS = 18000L
+        private const val CANDIDATE_TIMEOUT_MS = 35000L
+        private const val CANDIDATE_STALL_TIMEOUT_MS = 40000L
         private const val NETWORK_RETRY_INTERVAL_MS = 25000L
     }
 }
