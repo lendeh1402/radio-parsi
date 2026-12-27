@@ -222,9 +222,23 @@ class RadioPlaybackService : Service() {
 
     private fun recorderConnection(url: String): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12000; readTimeout = 18000; instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "RadioParsi/1.4.3")
+            connectTimeout = 15000; readTimeout = 25000; instanceFollowRedirects = true
+            // Some domestic radio CDNs reject minimal/non-browser recorder requests (HTTP 403).
+            // Use a current Android browser identity and standard media headers for both
+            // playlists and their relative HLS segments.
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+            setRequestProperty("Accept", "audio/*, application/vnd.apple.mpegurl, application/x-mpegURL, */*")
+            setRequestProperty("Accept-Language", "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7")
             setRequestProperty("Icy-MetaData", "0")
+            val target = URL(url)
+            val host = target.host.lowercase()
+            val referer = when {
+                host.endsWith("telewebion.ir") -> "https://telewebion.com/"
+                host.endsWith("iranseda.ir") || host.endsWith("live.irib.ir") -> "https://www.iranseda.ir/"
+                else -> target.protocol + "://" + target.host + "/"
+            }
+            setRequestProperty("Referer", referer)
+            setRequestProperty("Origin", target.protocol + "://" + target.host)
         }
 
     private fun recordDirect(url: String, output: java.io.OutputStream, deadline: Long) {
