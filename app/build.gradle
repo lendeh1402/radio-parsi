@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 56
-        versionName '1.6.7' // adaptive server cooldown
+        versionCode 57
+        versionName '1.6.8' // background playback wake recovery
     }
 
     signingConfigs {
