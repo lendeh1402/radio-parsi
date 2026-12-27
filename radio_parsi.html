@@ -1429,33 +1429,28 @@
     function renderStations() {
       const list = getFilteredStations();
       stationCountEl.textContent = `${list.length} شبکه`;
-      stationsContainerEl.innerHTML = "";
-
+      const fragment = document.createDocumentFragment();
       const domesticList = list.filter((s) => s.isDomestic);
       const externalList = list.filter((s) => !s.isDomestic);
 
       if (regionFilter === "domestic") {
         const sec = renderGroup("بخش رادیوهای داخلی", "domestic", domesticList);
-        if (sec) stationsContainerEl.appendChild(sec);
-        return;
-      }
-
-      if (regionFilter === "external") {
+        if (sec) fragment.appendChild(sec);
+      } else if (regionFilter === "external") {
         const sec = renderGroup("بخش رادیوهای خارجی", "external", externalList);
-        if (sec) stationsContainerEl.appendChild(sec);
-        return;
+        if (sec) fragment.appendChild(sec);
+      } else {
+        const domSec = renderGroup("بخش رادیوهای داخلی", "domestic", domesticList);
+        const extSec = renderGroup("بخش رادیوهای خارجی", "external", externalList);
+        if (domSec) fragment.appendChild(domSec);
+        if (domSec && extSec) {
+          const divider = document.createElement("div");
+          divider.className = "group-divider";
+          fragment.appendChild(divider);
+        }
+        if (extSec) fragment.appendChild(extSec);
       }
-
-      const domSec = renderGroup("بخش رادیوهای داخلی", "domestic", domesticList);
-      const extSec = renderGroup("بخش رادیوهای خارجی", "external", externalList);
-
-      if (domSec) stationsContainerEl.appendChild(domSec);
-      if (domSec && extSec) {
-        const divider = document.createElement("div");
-        divider.className = "group-divider";
-        stationsContainerEl.appendChild(divider);
-      }
-      if (extSec) stationsContainerEl.appendChild(extSec);
+      stationsContainerEl.replaceChildren(fragment);
     }
 
     function isPersianCandidate(name, tags, lang) {
@@ -1602,7 +1597,14 @@
       playerStatusEl.textContent = "دانلود مستقیم فقط در نسخهٔ اندروید پشتیبانی می‌شود";
     };
 
-    searchInputEl.oninput = renderStations;
+    let searchRenderTimer = null;
+    searchInputEl.oninput = () => {
+      if (searchRenderTimer !== null) clearTimeout(searchRenderTimer);
+      searchRenderTimer = setTimeout(() => {
+        searchRenderTimer = null;
+        renderStations();
+      }, 120);
+    };
 
     favFilterBtn.onclick = () => {
       onlyFavorites = !onlyFavorites;
