@@ -10,6 +10,7 @@ import android.content.ContentValues
 import android.provider.MediaStore
 import android.os.Environment
 import java.net.URL
+import java.net.HttpURLConnection
 import java.util.concurrent.atomic.AtomicBoolean
 import android.content.Intent
 import android.os.Binder
@@ -25,6 +26,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.common.util.Util
@@ -298,6 +300,38 @@ class RadioPlaybackService : Service() {
             throw IllegalStateException("دریافت قطعه HLS ناموفق بود: " + (e.message ?: e.javaClass.simpleName).take(100), e)
         } finally {
             try { source.close() } catch (_: Exception) {}
+        }
+    }
+
+    private fun recordDirect(url: String, output: java.io.OutputStream, deadline: Long) {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 25000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", Util.getUserAgent(this@RadioPlaybackService, "ExoPlayer"))
+            setRequestProperty("Accept", "audio/*, application/vnd.apple.mpegurl, application/x-mpegURL, */*")
+            setRequestProperty("Icy-MetaData", "0")
+        }
+        try {
+            connection.connect()
+            if (connection.responseCode !in 200..299) {
+                throw IllegalStateException("پاسخ سرور برای ضبط: HTTP " + connection.responseCode)
+            }
+            val type = connection.contentType.orEmpty().lowercase()
+            if (type.contains("mpegurl") || type.contains("vnd.apple")) {
+                recordHls(url, output, deadline)
+                return
+            }
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(32768)
+                while (!recordingStop.get() && System.currentTimeMillis() < deadline) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                }
+            }
+        } finally {
+            connection.disconnect()
         }
     }
 
