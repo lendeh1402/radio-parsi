@@ -32,7 +32,6 @@
       background-color: #06345f;
       background-image:
         linear-gradient(rgba(3, 18, 35, 0.10), rgba(3, 18, 35, 0.18)),
-        url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20941%201672%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22s%22%20x%3D%22-30%25%22%20y%3D%22-30%25%22%20width%3D%22160%25%22%20height%3D%22160%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%227%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Ctext%20x%3D%22470%22%20y%3D%22535%22%20text-anchor%3D%22middle%22%20direction%3D%22rtl%22%20unicode-bidi%3D%22plaintext%22%20font-family%3D%22Tahoma%2Csans-serif%22%20font-size%3D%2276%22%20font-weight%3D%22bold%22%20fill%3D%22%23ffd978%22%20stroke%3D%22%23432607%22%20stroke-width%3D%228%22%20paint-order%3D%22stroke%22%20filter%3D%22url(%23s)%22%3E%D8%B1%D8%A7%D8%AF%DB%8C%D9%88%20%D9%BE%D8%A7%D8%B1%D8%B3%DB%8C%3C%2Ftext%3E%3Ctext%20x%3D%22470%22%20y%3D%22610%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%2249%22%20font-weight%3D%22bold%22%20letter-spacing%3D%222%22%20fill%3D%22%23ffe8aa%22%20stroke%3D%22%23432607%22%20stroke-width%3D%225%22%20paint-order%3D%22stroke%22%3ERADIO%20PARSI%3C%2Ftext%3E%3C%2Fsvg%3E"),
         url('radio_parsi_background.avif');
       background-position: center center, center center, center center;
       background-size: cover, cover, cover;
@@ -43,13 +42,31 @@
       min-height: 100vh;
     }
 
+    body::after {
+      content: "رادیو پارسی\\A RADIO PARSI";
+      white-space: pre;
+      position: fixed;
+      z-index: 2;
+      top: 31vh;
+      left: 0;
+      right: 0;
+      text-align: center;
+      pointer-events: none;
+      color: #ffe2a0;
+      font-family: Tahoma, sans-serif;
+      font-size: clamp(23px, 5.2vw, 42px);
+      font-weight: 800;
+      line-height: 1.65;
+      letter-spacing: 1px;
+      text-shadow: -2px -2px 0 #3c260f, 2px -2px 0 #3c260f, -2px 2px 0 #3c260f, 2px 2px 0 #3c260f, 0 4px 12px rgba(0,0,0,.8);
+    }
+
     body.is-playing {
       background-color: #06345f;
       background-image:
         radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.18), transparent 50%),
         radial-gradient(circle at 50% 100%, rgba(56, 189, 248, 0.16), transparent 54%),
         linear-gradient(rgba(7, 11, 17, 0.34), rgba(7, 11, 17, 0.48)),
-        url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20941%201672%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22s%22%20x%3D%22-30%25%22%20y%3D%22-30%25%22%20width%3D%22160%25%22%20height%3D%22160%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%227%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Ctext%20x%3D%22470%22%20y%3D%22535%22%20text-anchor%3D%22middle%22%20direction%3D%22rtl%22%20unicode-bidi%3D%22plaintext%22%20font-family%3D%22Tahoma%2Csans-serif%22%20font-size%3D%2276%22%20font-weight%3D%22bold%22%20fill%3D%22%23ffd978%22%20stroke%3D%22%23432607%22%20stroke-width%3D%228%22%20paint-order%3D%22stroke%22%20filter%3D%22url(%23s)%22%3E%D8%B1%D8%A7%D8%AF%DB%8C%D9%88%20%D9%BE%D8%A7%D8%B1%D8%B3%DB%8C%3C%2Ftext%3E%3Ctext%20x%3D%22470%22%20y%3D%22610%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%2249%22%20font-weight%3D%22bold%22%20letter-spacing%3D%222%22%20fill%3D%22%23ffe8aa%22%20stroke%3D%22%23432607%22%20stroke-width%3D%225%22%20paint-order%3D%22stroke%22%3ERADIO%20PARSI%3C%2Ftext%3E%3C%2Fsvg%3E"),
         url('radio_parsi_background.avif');
       background-position: center center, center center, center center, center center, center center;
       background-size: cover, cover, cover, cover, cover;
