@@ -260,8 +260,26 @@ class RadioPlaybackService : Service() {
             setRequestProperty("Accept-Language", "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7")
             setRequestProperty("Icy-MetaData", "0")
             val source = URL(sourcePlaylistUrl)
-            setRequestProperty("Referer", source.toExternalForm())
-            setRequestProperty("Origin", source.protocol + "://" + source.host)
+            val sourceHost = source.host.lowercase()
+            // Use the official site context expected by each broadcaster CDN.
+            // Sending the playlist URL itself as Referer caused segment requests
+            // to be rejected by some CDN configurations with HTTP 403.
+            val referer = when {
+                sourceHost.endsWith("telewebion.ir") || sourceHost.endsWith("telewebion.com") ->
+                    "https://telewebion.ir/"
+                sourceHost.endsWith("iranseda.ir") || sourceHost.endsWith("irib.ir") ->
+                    "https://radio.iranseda.ir/"
+                else -> source.toExternalForm()
+            }
+            val origin = when {
+                sourceHost.endsWith("telewebion.ir") || sourceHost.endsWith("telewebion.com") ->
+                    "https://telewebion.ir"
+                sourceHost.endsWith("iranseda.ir") || sourceHost.endsWith("irib.ir") ->
+                    "https://radio.iranseda.ir"
+                else -> source.protocol + "://" + source.host
+            }
+            setRequestProperty("Referer", referer)
+            setRequestProperty("Origin", origin)
         }
 
     private fun recordDirect(url: String, output: java.io.OutputStream, deadline: Long) {
