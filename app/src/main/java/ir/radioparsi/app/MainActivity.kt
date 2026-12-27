@@ -19,6 +19,14 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONArray
+import android.os.Handler
+import android.os.Looper
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
+import androidx.media3.exoplayer.ExoPlayer
 
 class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
     private lateinit var webView: WebView
@@ -244,6 +252,104 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
                     }
                 }
             }.start()
+        }
+
+        @JavascriptInterface
+        fun checkStationAudio(stationId: String, urlsJson: String) {
+            val urls = ArrayList<String>()
+            try {
+                val arr = JSONArray(urlsJson)
+                for (i in 0 until arr.length()) {
+                    val url = arr.optString(i, "")
+                    if ((url.startsWith("http://") || url.startsWith("https://")) && urls.size < 2) urls.add(url)
+                }
+            } catch (_: Exception) { }
+            runOnUiThread {
+                val handler = Handler(Looper.getMainLooper())
+                var index = 0
+                var activePlayer: ExoPlayer? = null
+                var candidateTimeout: Runnable? = null
+                var stableCheck: Runnable? = null
+                var completed = false
+
+                fun finish(ok: Boolean, message: String) {
+                    if (completed) return
+                    completed = true
+                    candidateTimeout?.let { handler.removeCallbacks(it) }
+                    stableCheck?.let { handler.removeCallbacks(it) }
+                    activePlayer?.release()
+                    activePlayer = null
+                    if (::webView.isInitialized && !isFinishing) {
+                        webView.evaluateJavascript(
+                            "window.onNativeStationHealth && window.onNativeStationHealth(" +
+                                JSONObjectQuote.quote(stationId) + "," + ok + "," +
+                                JSONObjectQuote.quote(message) + ");",
+                            null
+                        )
+                    }
+                }
+
+                lateinit var tryNext: () -> Unit
+                tryNext = {
+                    candidateTimeout?.let { handler.removeCallbacks(it) }
+                    stableCheck?.let { handler.removeCallbacks(it) }
+                    activePlayer?.release()
+                    activePlayer = null
+                    if (index >= urls.size) {
+                        finish(false, if (urls.isEmpty()) "نشانی صوت معتبر پیدا نشد" else "دریافت یا رمزگشایی صدای رادیو ناموفق بود")
+                    } else {
+                        val candidateNumber = index + 1
+                        val player = try {
+                            ExoPlayer.Builder(this@MainActivity).build()
+                        } catch (e: Exception) {
+                            finish(false, "ساخت پخش‌کننده آزمایشی ناموفق بود")
+                            return@tryNext
+                        }
+                        index++
+                        activePlayer = player
+                        player.volume = 0f
+                        player.setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(C.USAGE_MEDIA)
+                                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                                .build(),
+                            false
+                        )
+                        player.addListener(object : Player.Listener {
+                            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                                if (activePlayer !== player || completed) return
+                                if (isPlaying) {
+                                    stableCheck?.let { handler.removeCallbacks(it) }
+                                    stableCheck = Runnable {
+                                        if (activePlayer === player && player.isPlaying) {
+                                            finish(true, "دریافت و رمزگشایی صوت تأیید شد • منبع $candidateNumber")
+                                        }
+                                    }.also { handler.postDelayed(it, 1600) }
+                                } else {
+                                    stableCheck?.let { handler.removeCallbacks(it) }
+                                    stableCheck = null
+                                }
+                            }
+
+                            override fun onPlayerError(error: PlaybackException) {
+                                if (activePlayer === player && !completed) tryNext()
+                            }
+                        })
+                        try {
+                            player.setMediaItem(MediaItem.fromUri(urls[candidateNumber - 1]))
+                            player.prepare()
+                            player.playWhenReady = true
+                        } catch (_: Exception) {
+                            tryNext()
+                            return@tryNext
+                        }
+                        candidateTimeout = Runnable {
+                            if (activePlayer === player && !completed) tryNext()
+                        }.also { handler.postDelayed(it, 6500) }
+                    }
+                }
+                tryNext()
+            }
         }
 
         @JavascriptInterface
