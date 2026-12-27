@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 49
-        versionName '1.6.0' // automatic recovery when internet returns
+        versionCode 50
+        versionName '1.6.1' // adaptive server reliability ranking
     }
 
     signingConfigs {
