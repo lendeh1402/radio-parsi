@@ -41,6 +41,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultLoadControl
+import org.json.JSONArray
 
 class RadioPlaybackService : Service() {
     interface PlaybackListener {
@@ -164,6 +165,54 @@ class RadioPlaybackService : Service() {
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
+    // Persist the active station so Android can restore playback if it reclaims
+    // the foreground service while the screen is off.
+    private fun persistPlaybackState(active: Boolean) {
+        val prefs = getSharedPreferences(PLAYBACK_STATE_PREFS, MODE_PRIVATE)
+        if (!active) {
+            prefs.edit().clear().apply()
+            return
+        }
+        val urlsJson = JSONArray().apply { candidates.forEach { put(it) } }.toString()
+        prefs.edit()
+            .putBoolean("active", true)
+            .putString("station", stationTitle)
+            .putString("urls", urlsJson)
+            .putInt("index", currentIndex)
+            .apply()
+    }
+
+    private fun restorePlaybackState(): Boolean {
+        val prefs = getSharedPreferences(PLAYBACK_STATE_PREFS, MODE_PRIVATE)
+        if (!prefs.getBoolean("active", false)) return false
+        val savedTitle = prefs.getString("station", "").orEmpty()
+        val savedUrls = prefs.getString("urls", "").orEmpty()
+        val restored = mutableListOf<String>()
+        try {
+            val array = JSONArray(savedUrls)
+            for (i in 0 until array.length()) {
+                val url = array.optString(i, "")
+                if (url.startsWith("http://") || url.startsWith("https://")) restored.add(url)
+            }
+        } catch (_: Exception) {
+            prefs.edit().clear().apply()
+            return false
+        }
+        if (savedTitle.isBlank() || restored.isEmpty()) {
+            prefs.edit().clear().apply()
+            return false
+        }
+        stationTitle = savedTitle
+        candidates = restored
+        val savedIndex = prefs.getInt("index", 0)
+        currentIndex = if (savedIndex in candidates.indices) savedIndex else 0
+        playbackRequested = true
+        waitingForNetwork = false
+        lastError = false
+        failureReports.clear()
+        return true
+    }
+
     private fun cancelNetworkRetry() {
         retryWhenNetworkReturns?.let { timeoutHandler.removeCallbacks(it) }
         retryWhenNetworkReturns = null
@@ -174,6 +223,7 @@ class RadioPlaybackService : Service() {
         cancelNetworkRetry()
         waitingForNetwork = false
         currentIndex = 0
+        persistPlaybackState(true)
         failureReports.clear()
         lastFailureDetail = ""
         lastError = false
@@ -354,7 +404,17 @@ class RadioPlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Ask Android to recreate this foreground service if the process is reclaimed.
+        // START_STICKY restarts arrive with a null intent. Restore the last station
+        // and promote the service immediately before attempting network playback.
+        if (intent == null && restorePlaybackState()) {
+            startForeground(NOTIFICATION_ID, buildNotification())
+            timeoutHandler.postDelayed({
+                if (playbackRequested && candidates.isNotEmpty() && player?.isPlaying != true) {
+                    publish("بازیابی خودکار پخش پس‌زمینه...", false, false)
+                    playCurrent()
+                }
+            }, SERVICE_RESTORE_DELAY_MS)
+        }
         return START_STICKY
     }
 
@@ -375,6 +435,7 @@ class RadioPlaybackService : Service() {
         stationTitle = title
         candidates = if (startIndex <= 0) rankCandidates(urls) else urls
         currentIndex = startIndex.coerceAtLeast(0)
+        persistPlaybackState(true)
         lastError = false
         lastFailureDetail = ""
         failureReports.clear()
@@ -396,6 +457,7 @@ class RadioPlaybackService : Service() {
             return
         }
         val url = candidates[currentIndex]
+        persistPlaybackState(true)
         candidateHasPlayed = false
         candidateFailureRecorded = false
         candidateLatencyRecorded = false
@@ -427,6 +489,7 @@ class RadioPlaybackService : Service() {
     private fun playNextCandidate() {
         cancelCandidateTimeout()
         currentIndex++
+        persistPlaybackState(true)
         if (currentIndex < candidates.size) {
             playCurrent()
         } else {
@@ -660,6 +723,7 @@ class RadioPlaybackService : Service() {
         recordStableSession()
         playbackRequested = false
         waitingForNetwork = false
+        persistPlaybackState(false)
         cancelNetworkRetry()
         cancelCandidateTimeout()
         cancelStallRecovery()
@@ -751,6 +815,8 @@ class RadioPlaybackService : Service() {
     companion object {
         private const val CHANNEL_ID = "radio_parsi_playback"
         private const val NOTIFICATION_ID = 2401
+        private const val PLAYBACK_STATE_PREFS = "radio_playback_state"
+        private const val SERVICE_RESTORE_DELAY_MS = 900L
         private const val CANDIDATE_TIMEOUT_MS = 35000L
         private const val CANDIDATE_STALL_TIMEOUT_MS = 12000L
         private const val AUDIO_UNDERRUN_TIMEOUT_MS = 8000L
