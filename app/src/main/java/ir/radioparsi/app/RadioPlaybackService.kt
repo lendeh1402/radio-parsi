@@ -238,7 +238,7 @@ class RadioPlaybackService : Service() {
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(mapOf("Accept" to "*/*", "Icy-MetaData" to "0"))
         val sharedDataSourceFactory = DefaultDataSource.Factory(this, sharedHttpFactory)
-        player = val radioLoadControl = DefaultLoadControl.Builder()
+        val radioLoadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(30000, 90000, 5000, 12000)
             .build()
         player = ExoPlayer.Builder(this)
