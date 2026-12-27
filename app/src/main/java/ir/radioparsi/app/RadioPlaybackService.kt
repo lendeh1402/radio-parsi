@@ -220,25 +220,17 @@ class RadioPlaybackService : Service() {
         }
     }
 
-    private fun recorderConnection(url: String): HttpURLConnection =
+    private fun recorderConnection(url: String, sourcePlaylistUrl: String = url): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15000; readTimeout = 25000; instanceFollowRedirects = true
-            // Some domestic radio CDNs reject minimal/non-browser recorder requests (HTTP 403).
-            // Use a current Android browser identity and standard media headers for both
-            // playlists and their relative HLS segments.
+            // Retain the original station playlist context for cross-host HLS segments.
             setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
             setRequestProperty("Accept", "audio/*, application/vnd.apple.mpegurl, application/x-mpegURL, */*")
             setRequestProperty("Accept-Language", "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7")
             setRequestProperty("Icy-MetaData", "0")
-            val target = URL(url)
-            val host = target.host.lowercase()
-            val referer = when {
-                host.endsWith("telewebion.ir") -> "https://telewebion.com/"
-                host.endsWith("iranseda.ir") || host.endsWith("live.irib.ir") -> "https://www.iranseda.ir/"
-                else -> target.protocol + "://" + target.host + "/"
-            }
-            setRequestProperty("Referer", referer)
-            setRequestProperty("Origin", target.protocol + "://" + target.host)
+            val source = URL(sourcePlaylistUrl)
+            setRequestProperty("Referer", source.toExternalForm())
+            setRequestProperty("Origin", source.protocol + "://" + source.host)
         }
 
     private fun recordDirect(url: String, output: java.io.OutputStream, deadline: Long) {
@@ -259,8 +251,8 @@ class RadioPlaybackService : Service() {
         } finally { connection.disconnect() }
     }
 
-    private fun readHls(url: String): List<String> {
-        val c = recorderConnection(url)
+    private fun readHls(url: String, sourcePlaylistUrl: String): List<String> {
+        val c = recorderConnection(url, sourcePlaylistUrl)
         try {
             c.connect()
             if (c.responseCode !in 200..299) throw IllegalStateException("دریافت فهرست HLS ناموفق بود: HTTP " + c.responseCode)
@@ -268,8 +260,8 @@ class RadioPlaybackService : Service() {
         } finally { c.disconnect() }
     }
 
-    private fun writeSegment(url: String, output: java.io.OutputStream) {
-        val c = recorderConnection(url)
+    private fun writeSegment(url: String, output: java.io.OutputStream, sourcePlaylistUrl: String) {
+        val c = recorderConnection(url, sourcePlaylistUrl)
         try {
             c.connect()
             if (c.responseCode !in 200..299) throw IllegalStateException("دریافت قطعه HLS ناموفق بود: HTTP " + c.responseCode)
@@ -281,14 +273,16 @@ class RadioPlaybackService : Service() {
     }
 
     private fun recordHls(url: String, output: java.io.OutputStream, deadline: Long) {
+        // Preserve the station's original playlist as Referer/Origin for all HLS requests.
+        val sourcePlaylistUrl = url
         var mediaUrl = url
-        var lines = readHls(mediaUrl)
+        var lines = readHls(mediaUrl, sourcePlaylistUrl)
         if (lines.none { it.startsWith("#EXTINF") }) {
             val variants = lines.indices.filter { lines[it].startsWith("#EXT-X-STREAM-INF") && it + 1 < lines.size }
             if (variants.isEmpty()) throw IllegalStateException("فهرست HLS معتبر پیدا نشد")
             val best = variants.maxByOrNull { Regex("BANDWIDTH=(\\d+)").find(lines[it])?.groupValues?.get(1)?.toLongOrNull() ?: 0L }!!
             mediaUrl = URL(URL(mediaUrl), lines[best + 1].trim()).toString()
-            lines = readHls(mediaUrl)
+            lines = readHls(mediaUrl, sourcePlaylistUrl)
         }
         val downloaded = HashSet<String>()
         var mapWritten = false
@@ -300,16 +294,17 @@ class RadioPlaybackService : Service() {
             val map = lines.firstOrNull { it.startsWith("#EXT-X-MAP:") }
             if (map != null && !mapWritten) {
                 val init = Regex("URI=\"([^\"]+)\"").find(map)?.groupValues?.get(1) ?: throw IllegalStateException("بخش آغازین HLS شناسایی نشد")
-                writeSegment(URL(base, init).toString(), output); mapWritten = true
+                writeSegment(URL(base, init).toString(), output, sourcePlaylistUrl)
+                mapWritten = true
             }
             for (segment in lines.filter { it.isNotBlank() && !it.startsWith("#") }) {
                 if (recordingStop.get() || System.currentTimeMillis() >= deadline) break
                 val absolute = URL(base, segment.trim()).toString()
-                if (downloaded.add(absolute)) { writeSegment(absolute, output); anySegment = true }
+                if (downloaded.add(absolute)) { writeSegment(absolute, output, sourcePlaylistUrl); anySegment = true }
             }
             if (lines.any { it.startsWith("#EXT-X-ENDLIST") } || recordingStop.get() || System.currentTimeMillis() >= deadline) break
             Thread.sleep(1800)
-            lines = readHls(mediaUrl)
+            lines = readHls(mediaUrl, sourcePlaylistUrl)
         }
         if (!anySegment) throw IllegalStateException("در مدت ضبط هیچ قطعه صوتی دریافت نشد")
     }
