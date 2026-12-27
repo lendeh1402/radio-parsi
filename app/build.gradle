@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 41
-        versionName '1.5.2' // align HLS recorder request headers with ExoPlayer
+        versionCode 42
+        versionName '1.5.3' // align HLS recorder request headers with ExoPlayer
     }
 
     signingConfigs {
