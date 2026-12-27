@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1100" viewBox="0 0 720 1100">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0876cf"/><stop offset=".58" stop-color="#073c79"/><stop offset="1" stop-color="#061b35"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff1b0"/><stop offset=".45" stop-color="#e6ad3e"/><stop offset="1" stop-color="#9d5a19"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#26a7c3"/><stop offset="1" stop-color="#063d63"/></linearGradient>
+ <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#e5a34b"/><stop offset=".45" stop-color="#8d431d"/><stop offset="1" stop-color="#321b19"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#f8d77d" stop-opacity=".5"/><stop offset="1" stop-color="#f8d77d" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="720" height="1100" fill="url(#sky)"/>
+<circle cx="360" cy="210" r="290" fill="url(#glow)"/>
+<g fill="#fff" opacity=".55"><path d="M58 120q30-42 61 0 35-30 60 8H48z"/><path d="M535 145q29-38 59 0 30-28 55 8H520z"/></g>
+<path d="M0 500Q180 435 360 485T720 470V1100H0Z" fill="#07533f"/>
+<g fill="#063c32"><path d="M0 530L34 190 68 530z M45 535L84 250 120 535z M600 535L636 205 675 535z M655 530L690 260 720 530z"/></g>
+<g fill="#0b7650"><path d="M20 360l-30-45 38 19-17-63 38 65 19-35-9 68z M88 400l-30-55 38 24-9-66 37 74 25-35-16 67z M630 370l-28-53 37 23-8-69 37 72 26-38-16 72z M688 405l-28-52 38 21-7-65 35 73 25-33-14 66z"/></g>
+<!-- Hafezieh pavilion -->
+<g transform="translate(48 300)">
+ <path d="M0 95Q120 0 240 95L220 112H20Z" fill="url(#gold)" stroke="#fff0b5" stroke-width="5"/>
+ <path d="M24 91Q120 18 216 91" fill="none" stroke="#6b3b26" stroke-width="9"/>
+ <path d="M35 105V260 M80 105V260 M120 105V260 M160 105V260 M205 105V260" stroke="#eac16e" stroke-width="15"/>
+ <path d="M15 260H225V278H15Z" fill="#f3d48b"/>
+ <path d="M0 90H240V105H0Z" fill="#9b5b28"/>
+ <path d="M85 80Q120 45 155 80V94H85Z" fill="#1c3550"/>
+ <path d="M110 42L120 12L130 42" fill="#f3d48b"/>
+ <text x="120" y="310" text-anchor="middle" fill="#ffe5a0" font-size="25" font-family="serif">حافظیه</text>
+</g>
+<!-- Saadiyeh pavilion -->
+<g transform="translate(430 292)">
+ <path d="M0 110L130 10L260 110Z" fill="url(#gold)" stroke="#fff0b5" stroke-width="5"/>
+ <path d="M25 108H235V126H25Z" fill="#a8662c"/>
+ <path d="M40 126V260 M85 126V260 M130 126V260 M175 126V260 M220 126V260" stroke="#f0d18a" stroke-width="17"/>
+ <path d="M20 260H240V280H20Z" fill="#f3d48b"/>
+ <path d="M110 10L130 -18L150 10Z" fill="#eac16e"/>
+ <path d="M95 60Q130 30 165 60V108H95Z" fill="#167d94" opacity=".85"/>
+ <text x="130" y="310" text-anchor="middle" fill="#ffe5a0" font-size="25" font-family="serif">سعدیه</text>
+</g>
+<path d="M0 590Q180 555 360 590T720 580V800H0Z" fill="url(#water)" opacity=".9"/>
+<path d="M0 610Q180 580 360 610T720 600" fill="none" stroke="#f1ca76" stroke-width="5" opacity=".65"/>
+<g stroke="#f5d37b" fill="none" stroke-width="5" opacity=".85"><path d="M190 600Q360 450 530 600"/><path d="M225 615Q360 505 495 615"/></g>
+<g fill="#f9d56d"><path d="M355 600q-28-45 0-88 28 43 0 88z"/><path d="M360 585q-15-72 0-110 16 42 0 110z"/></g>
+<!-- title -->
+<text x="360" y="120" text-anchor="middle" direction="rtl" fill="url(#gold)" stroke="#4d2b14" stroke-width="3" paint-order="stroke" font-size="66" font-weight="bold" font-family="serif">رادیو پارسی</text>
+<text x="360" y="172" text-anchor="middle" fill="#fff0c1" stroke="#4d2b14" stroke-width="1.5" paint-order="stroke" font-size="36" font-style="italic" font-family="serif">Radio Parsi</text>
+<path d="M115 190Q360 225 605 190" fill="none" stroke="url(#gold)" stroke-width="5"/>
+<!-- classic radio -->
+<g transform="translate(110 700)">
+ <rect x="0" y="0" width="500" height="275" rx="48" fill="url(#wood)" stroke="#f3c45f" stroke-width="12"/>
+ <rect x="26" y="24" width="448" height="220" rx="30" fill="#271c1a" stroke="#f1c15d" stroke-width="7"/>
+ <circle cx="145" cy="135" r="91" fill="#9a591f" stroke="#f7d67f" stroke-width="12"/>
+ <circle cx="145" cy="135" r="73" fill="#152c39" stroke="#e7b04d" stroke-width="5"/>
+ <g stroke="#d7a64e" stroke-width="5" opacity=".9"><path d="M83 94H207 M75 116H215 M73 138H217 M82 160H208 M96 181H194"/></g>
+ <rect x="270" y="65" width="166" height="72" rx="12" fill="#0b202b" stroke="#e6b04f" stroke-width="6"/>
+ <path d="M287 112h135" stroke="#f7c957" stroke-width="8"/>
+ <path d="M365 75v52" stroke="#ff574c" stroke-width="8"/>
+ <circle cx="326" cy="190" r="30" fill="url(#gold)" stroke="#4b2b1d" stroke-width="8"/>
+ <circle cx="410" cy="190" r="30" fill="url(#gold)" stroke="#4b2b1d" stroke-width="8"/>
+ <path d="M220 8L300 -75" stroke="#d7a34e" stroke-width="12" stroke-linecap="round"/>
+</g>
+<!-- blossoms -->
+<g fill="#ec4b8c" stroke="#ffd28a" stroke-width="3"><circle cx="68" cy="960" r="22"/><circle cx="40" cy="950" r="18"/><circle cx="90" cy="940" r="18"/><circle cx="650" cy="965" r="22"/><circle cx="620" cy="946" r="18"/><circle cx="680" cy="945" r="18"/></g>
+<g fill="#1c9a67"><path d="M20 1030q30-90 75-70-20 65-75 70z M630 1035q30-90 75-70-20 65-75 70z"/></g>
+</svg>
