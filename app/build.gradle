@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 43
-        versionName '1.5.4' // resilient station-list refresh and cache preservation
+        versionCode 44
+        versionName '1.5.5' // smoother rendering for long station lists
     }
 
     signingConfigs {
