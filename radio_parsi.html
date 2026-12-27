@@ -1008,7 +1008,13 @@
       renderStations();
     };
 
-    window.onNativeRecordingState = function(state, message) {\n      const button = document.getElementById("recordBtn");\n      if (button) { button.textContent = state === "recording" ? "پایان ضبط" : "شروع ضبط"; button.classList.toggle("recording", state === "recording" || state === "stopping"); }\n      playerStatusEl.textContent = String(message || "");\n    };\n\n    window.onNativeDownloadResult = function(success, message) {
+    window.onNativeRecordingState = function(state, message) {
+      const button = document.getElementById("recordBtn");
+      if (button) { button.textContent = state === "recording" ? "پایان ضبط" : "شروع ضبط"; button.classList.toggle("recording", state === "recording" || state === "stopping"); }
+      playerStatusEl.textContent = String(message || "");
+    };
+
+    window.onNativeDownloadResult = function(success, message) {
       playerStatusEl.textContent = String(message || (success ? "دانلود به Downloads اضافه شد" : "دانلود انجام نشد"));
     };
 
@@ -1028,7 +1034,9 @@
     const playerStatusEl = document.getElementById("playerStatus");
     const stopBtn = document.getElementById("stopBtn");
     const switchServerBtn = document.getElementById("switchServerBtn");
-    const downloadBtn = document.getElementById("downloadBtn");\n    const recordBtn = document.getElementById("recordBtn");\n    const recordDurationEl = document.getElementById("recordDuration");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const recordBtn = document.getElementById("recordBtn");
+    const recordDurationEl = document.getElementById("recordDuration");
     const statusDotEl = document.getElementById("statusDot");
 
     function normalizeStationList(input) {
