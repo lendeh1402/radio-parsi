@@ -301,51 +301,52 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
                         val candidateNumber = index + 1
                         val player = try {
                             ExoPlayer.Builder(this@MainActivity).build()
-                        } catch (e: Exception) {
-                            finish(false, "ساخت پخش‌کننده آزمایشی ناموفق بود")
-                            return@tryNext
-                        }
-                        index++
-                        activePlayer = player
-                        player.volume = 0f
-                        player.setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setUsage(C.USAGE_MEDIA)
-                                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                                .build(),
-                            false
-                        )
-                        player.addListener(object : Player.Listener {
-                            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                                if (activePlayer !== player || completed) return
-                                if (isPlaying) {
-                                    stableCheck?.let { handler.removeCallbacks(it) }
-                                    stableCheck = Runnable {
-                                        if (activePlayer === player && player.isPlaying) {
-                                            finish(true, "دریافت و رمزگشایی صوت تأیید شد • منبع $candidateNumber")
-                                        }
-                                    }.also { handler.postDelayed(it, 1600) }
-                                } else {
-                                    stableCheck?.let { handler.removeCallbacks(it) }
-                                    stableCheck = null
-                                }
-                            }
-
-                            override fun onPlayerError(error: PlaybackException) {
-                                if (activePlayer === player && !completed) tryNext()
-                            }
-                        })
-                        try {
-                            player.setMediaItem(MediaItem.fromUri(urls[candidateNumber - 1]))
-                            player.prepare()
-                            player.playWhenReady = true
                         } catch (_: Exception) {
-                            tryNext()
-                            return@tryNext
+                            finish(false, "ساخت پخش‌کننده آزمایشی ناموفق بود")
+                            null
                         }
-                        candidateTimeout = Runnable {
-                            if (activePlayer === player && !completed) tryNext()
-                        }.also { handler.postDelayed(it, 6500) }
+                        if (player != null) {
+                            index++
+                            activePlayer = player
+                            player.volume = 0f
+                            player.setAudioAttributes(
+                                AudioAttributes.Builder()
+                                    .setUsage(C.USAGE_MEDIA)
+                                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                                    .build(),
+                                false
+                            )
+                            player.addListener(object : Player.Listener {
+                                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                                    if (activePlayer !== player || completed) return
+                                    if (isPlaying) {
+                                        stableCheck?.let { handler.removeCallbacks(it) }
+                                        stableCheck = Runnable {
+                                            if (activePlayer === player && player.isPlaying) {
+                                                finish(true, "دریافت و رمزگشایی صوت تأیید شد • منبع $candidateNumber")
+                                            }
+                                        }.also { handler.postDelayed(it, 1600) }
+                                    } else {
+                                        stableCheck?.let { handler.removeCallbacks(it) }
+                                        stableCheck = null
+                                    }
+                                }
+
+                                override fun onPlayerError(error: PlaybackException) {
+                                    if (activePlayer === player && !completed) tryNext()
+                                }
+                            })
+                            try {
+                                player.setMediaItem(MediaItem.fromUri(urls[candidateNumber - 1]))
+                                player.prepare()
+                                player.playWhenReady = true
+                                candidateTimeout = Runnable {
+                                    if (activePlayer === player && !completed) tryNext()
+                                }.also { handler.postDelayed(it, 6500) }
+                            } catch (_: Exception) {
+                                tryNext()
+                            }
+                        }
                     }
                 }
                 tryNext()
