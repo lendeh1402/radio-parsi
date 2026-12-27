@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 54
-        versionName '1.6.5' // detect prolonged audio underruns and fail over
+        versionCode 55
+        versionName '1.6.6' // temporarily deprioritize unstable radio servers
     }
 
     signingConfigs {
