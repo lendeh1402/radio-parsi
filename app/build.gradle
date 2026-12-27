@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 48
-        versionName '1.5.9' // automatic fallback after sustained playback stalls
+        versionCode 49
+        versionName '1.6.0' // automatic recovery when internet returns
     }
 
     signingConfigs {
