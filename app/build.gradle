@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 59
-        versionName '1.7.0' // background playback process recovery
+        versionCode 60
+        versionName '1.7.1' // Shiraz Hafezieh and Saadiyeh launcher icon
     }
 
     signingConfigs {
