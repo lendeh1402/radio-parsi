@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 37
-        versionName '1.4.8' // try alternate HLS station sources when a segment is denied
+        versionCode 38
+        versionName '1.4.9' // try alternate HLS station sources when a segment is denied
     }
 
     signingConfigs {
