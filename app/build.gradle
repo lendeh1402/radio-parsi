@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 61
-        versionName '1.7.2' // corrected Hafezieh and Saadiyeh launcher icon
+        versionCode 62
+        versionName '1.7.3' // Shiraz bilingual in-app background
     }
 
     signingConfigs {
