@@ -9,7 +9,6 @@ import android.app.Service
 import android.content.ContentValues
 import android.provider.MediaStore
 import android.os.Environment
-import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 import android.content.Intent
@@ -25,7 +24,10 @@ import androidx.core.app.NotificationCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 
 class RadioPlaybackService : Service() {
@@ -251,57 +253,52 @@ class RadioPlaybackService : Service() {
         }
     }
 
-    private fun recorderConnection(url: String, sourcePlaylistUrl: String = url): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15000; readTimeout = 25000; instanceFollowRedirects = true
-            // Retain the original station playlist context for cross-host HLS segments.
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
-            setRequestProperty("Accept", "audio/*, application/vnd.apple.mpegurl, application/x-mpegURL, */*")
-            setRequestProperty("Accept-Language", "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7")
-            setRequestProperty("Icy-MetaData", "0")
-            // Match the native ExoPlayer request context used by playback.
-            // Playback succeeds for these stations without Referer/Origin; forcing
-            // a guessed website origin here can trigger CDN anti-hotlink HTTP 403.
-
-        }
-
-    private fun recordDirect(url: String, output: java.io.OutputStream, deadline: Long) {
-        val connection = recorderConnection(url)
-        try {
-            connection.connect()
-            if (connection.responseCode !in 200..299) throw IllegalStateException("پاسخ سرور برای ضبط: HTTP " + connection.responseCode)
-            val type = connection.contentType.orEmpty().lowercase()
-            if (type.contains("mpegurl") || type.contains("vnd.apple")) { recordHls(url, output, deadline); return }
-            connection.inputStream.use { input ->
-                val buffer = ByteArray(32768)
-                while (!recordingStop.get() && System.currentTimeMillis() < deadline) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    output.write(buffer, 0, count)
-                }
-            }
-        } finally { connection.disconnect() }
-    }
+    // Use the same Media3 HTTP stack and user-agent family as ExoPlayer playback.
+    // This avoids the separate HttpURLConnection behavior that caused recording
+    // requests to differ from successful playback requests.
+    private fun recorderDataSource(): DataSource =
+        DefaultHttpDataSource.Factory()
+            .setUserAgent(Util.getUserAgent(this, "ExoPlayer"))
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(25000)
+            .setAllowCrossProtocolRedirects(true)
+            .createDataSource()
 
     private fun readHls(url: String, sourcePlaylistUrl: String): List<String> {
-        val c = recorderConnection(url, sourcePlaylistUrl)
+        val source = recorderDataSource()
         try {
-            c.connect()
-            if (c.responseCode !in 200..299) throw IllegalStateException("دریافت فهرست HLS ناموفق بود: HTTP " + c.responseCode)
-            return c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readLines() }
-        } finally { c.disconnect() }
+            source.open(DataSpec(Uri.parse(url)))
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(16384)
+            while (true) {
+                val count = source.read(buffer, 0, buffer.size)
+                if (count == -1) break
+                output.write(buffer, 0, count)
+            }
+            return output.toString(Charsets.UTF_8.name()).lineSequence().toList()
+        } catch (e: Exception) {
+            throw IllegalStateException("دریافت فهرست HLS ناموفق بود: " + (e.message ?: e.javaClass.simpleName).take(100), e)
+        } finally {
+            try { source.close() } catch (_: Exception) {}
+        }
     }
 
     private fun writeSegment(url: String, output: java.io.OutputStream, sourcePlaylistUrl: String) {
-        val c = recorderConnection(url, sourcePlaylistUrl)
+        val source = recorderDataSource()
         try {
-            c.connect()
-            if (c.responseCode !in 200..299) throw IllegalStateException("دریافت قطعه HLS ناموفق بود: HTTP " + c.responseCode)
-            c.inputStream.use { input ->
-                val buffer = ByteArray(32768)
-                while (true) { val n = input.read(buffer); if (n < 0) break; output.write(buffer, 0, n) }
+            source.open(DataSpec(Uri.parse(url)))
+            val buffer = ByteArray(32768)
+            while (true) {
+                if (recordingStop.get()) break
+                val count = source.read(buffer, 0, buffer.size)
+                if (count == -1) break
+                output.write(buffer, 0, count)
             }
-        } finally { c.disconnect() }
+        } catch (e: Exception) {
+            throw IllegalStateException("دریافت قطعه HLS ناموفق بود: " + (e.message ?: e.javaClass.simpleName).take(100), e)
+        } finally {
+            try { source.close() } catch (_: Exception) {}
+        }
     }
 
     private fun recordHls(url: String, output: java.io.OutputStream, deadline: Long) {
