@@ -65,6 +65,13 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.4.2")
     }
 
+    override fun onRecordingState(state: String, message: String) {
+        runOnUiThread {
+            if (!::webView.isInitialized || isFinishing) return@runOnUiThread
+            webView.evaluateJavascript("window.onNativeRecordingState && window.onNativeRecordingState(" + JSONObjectQuote.quote(state) + "," + JSONObjectQuote.quote(message) + ");", null)
+        }
+    }
+
     override fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean, serverIndex: Int, serverCount: Int) {
         runOnUiThread {
             if (!::webView.isInitialized || isFinishing) return@runOnUiThread
@@ -163,6 +170,16 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
             }.start()
         }
 
+        @JavascriptInterface
+        fun startRecording(url: String, stationName: String, durationMinutes: Int) {
+            runOnUiThread {
+                val service = radioService
+                if (service != null) service.startRecording(stationName, url, durationMinutes)
+                else webView.evaluateJavascript("window.onNativeRecordingState && window.onNativeRecordingState('error','سرویس ضبط آماده نیست')", null)
+            }
+        }
+        @JavascriptInterface
+        fun stopRecording() { runOnUiThread { radioService?.stopRecording() } }
         @JavascriptInterface
         fun switchServer() { runOnUiThread { radioService?.switchServer() } }
         @JavascriptInterface
