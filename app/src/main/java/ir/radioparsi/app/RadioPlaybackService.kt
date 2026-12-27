@@ -56,12 +56,35 @@ class RadioPlaybackService : Service() {
     private val failureReports = mutableListOf<String>()
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private var candidateTimeout: Runnable? = null
+    private var stallRecovery: Runnable? = null
+    private var candidateHasPlayed = false
     @Volatile private var recordingStop = AtomicBoolean(false)
     @Volatile private var recordingThread: Thread? = null
 
     private fun cancelCandidateTimeout() {
         candidateTimeout?.let { timeoutHandler.removeCallbacks(it) }
         candidateTimeout = null
+    }
+
+    private fun cancelStallRecovery() {
+        stallRecovery?.let { timeoutHandler.removeCallbacks(it) }
+        stallRecovery = null
+    }
+
+    private fun scheduleStallRecovery() {
+        if (!candidateHasPlayed || player?.playWhenReady != true || stallRecovery != null) return
+        val stalledIndex = currentIndex
+        stallRecovery = Runnable {
+            stallRecovery = null
+            val exo = player
+            if (exo != null && currentIndex == stalledIndex && candidateHasPlayed && exo.playWhenReady && !exo.isPlaying && exo.playbackState == Player.STATE_BUFFERING) {
+                lastFailureDetail = "دریافت صدا پس از شروع پخش متوقف شد"
+                val host = Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host ?: "نامشخص"
+                failureReports.add("${currentIndex + 1}) $host: $lastFailureDetail")
+                publish("ارتباط ناپایدار است؛ تلاش برای سرور جایگزین...", false, false)
+                playNextCandidate()
+            }
+        }.also { timeoutHandler.postDelayed(it, CANDIDATE_STALL_TIMEOUT_MS) }
     }
 
     override fun onCreate() {
@@ -83,7 +106,9 @@ class RadioPlaybackService : Service() {
             exo.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (isPlaying) {
+                        candidateHasPlayed = true
                         cancelCandidateTimeout()
+                        cancelStallRecovery()
                         lastError = false
                         publish("در حال پخش", true, false)
                         updateNotification()
@@ -91,8 +116,13 @@ class RadioPlaybackService : Service() {
                         publish("پخش به پایان رسید", false, false)
                     }
                 }
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_BUFFERING) scheduleStallRecovery()
+                    else if (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) cancelStallRecovery()
+                }
                 override fun onPlayerError(error: PlaybackException) {
                     cancelCandidateTimeout()
+                    cancelStallRecovery()
                     val failedHost = Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host ?: "نامشخص"
                     lastFailureDetail = describePlaybackError(error)
                     failureReports.add("${currentIndex + 1}) $failedHost: $lastFailureDetail")
@@ -138,7 +168,9 @@ class RadioPlaybackService : Service() {
             return
         }
         val url = candidates[currentIndex]
+        candidateHasPlayed = false
         cancelCandidateTimeout()
+        cancelStallRecovery()
         publish("در حال اتصال", false, false)
         updateNotification()
         val timedIndex = currentIndex
@@ -172,6 +204,7 @@ class RadioPlaybackService : Service() {
 
     fun switchServer() {
         if (candidates.isEmpty()) return
+        cancelStallRecovery()
         currentIndex = (currentIndex + 1) % candidates.size
         lastError = false
         lastFailureDetail = ""
@@ -389,6 +422,7 @@ class RadioPlaybackService : Service() {
 
     fun stopRadio() {
         cancelCandidateTimeout()
+        cancelStallRecovery()
         player?.stop()
         player?.clearMediaItems()
         lastError = false
@@ -457,6 +491,8 @@ class RadioPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        cancelCandidateTimeout()
+        cancelStallRecovery()
         recordingStop.set(true)
         player?.release()
         player = null
@@ -467,5 +503,6 @@ class RadioPlaybackService : Service() {
         private const val CHANNEL_ID = "radio_parsi_playback"
         private const val NOTIFICATION_ID = 2401
         private const val CANDIDATE_TIMEOUT_MS = 12000L
+        private const val CANDIDATE_STALL_TIMEOUT_MS = 9000L
     }
 }
