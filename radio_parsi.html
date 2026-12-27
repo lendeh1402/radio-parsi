@@ -29,12 +29,14 @@
     body {
       margin: 0;
       padding: 0 14px 156px 14px;
-      background:
-        radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.14), transparent 46%),
-        radial-gradient(circle at 50% 100%, rgba(56, 189, 248, 0.12), transparent 50%),
-        linear-gradient(rgba(7, 11, 17, 0.66), rgba(7, 11, 17, 0.76)),
-        url('radio_parsi_background.svg') center top / cover fixed,
-        var(--bg);
+      background-color: #06345f;
+      background-image:
+        linear-gradient(rgba(3, 18, 35, 0.08), rgba(3, 18, 35, 0.18)),
+        url('radio_parsi_background.svg');
+      background-position: center center;
+      background-size: cover;
+      background-attachment: fixed;
+      background-repeat: no-repeat;
       color: var(--text);
       font-family: Tahoma, Vazirmatn, sans-serif;
       min-height: 100vh;
