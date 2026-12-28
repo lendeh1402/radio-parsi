@@ -103,7 +103,7 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
                     append(safeName)
                     append(" در رادیو پارسی")
                     if (safeUrl.startsWith("http://") || safeUrl.startsWith("https://")) {
-                        append("\\n")
+                        append("\n")
                         append(safeUrl)
                     }
                 }
