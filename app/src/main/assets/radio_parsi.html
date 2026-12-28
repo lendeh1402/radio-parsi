@@ -1152,21 +1152,72 @@ color: var(--text);
       } catch (_e) {}
     }
 
-    let allStations = readCachedStations();
-    let favorites = (() => { try { const v = JSON.parse(localStorage.getItem("radio_parsi_favs") || "[]"); return Array.isArray(v) ? v : []; } catch (_e) { return []; } })();
-    let recentPlayed = (() => {
+    const USER_DATA_KEY = "radio_parsi_user_data_v1";
+    const USER_DATA_PREVIOUS_KEY = "radio_parsi_user_data_previous_v1";
+
+    function readUserDataSnapshot(key) {
       try {
-        const saved = JSON.parse(localStorage.getItem("radio_parsi_recent") || "[]");
-        return Array.isArray(saved) ? saved.filter((id) => typeof id === "string").slice(0, 12) : [];
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || data.app !== "Radio Parsi" || data.formatVersion !== 1 ||
+            !Array.isArray(data.favorites) || !Array.isArray(data.recentlyPlayed)) return null;
+        return {
+          favorites: [...new Set(data.favorites.filter((id) => typeof id === "string"))],
+          recentlyPlayed: [...new Set(data.recentlyPlayed.filter((id) => typeof id === "string"))].slice(0, 12)
+        };
+      } catch (_e) { return null; }
+    }
+
+    function readLegacyUserData(key, limit) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(value)
+          ? [...new Set(value.filter((id) => typeof id === "string"))].slice(0, limit)
+          : [];
       } catch (_e) { return []; }
-    })();
+    }
+
+    const primaryUserData = readUserDataSnapshot(USER_DATA_KEY);
+    const previousUserData = readUserDataSnapshot(USER_DATA_PREVIOUS_KEY);
+    const startupUserData = primaryUserData || previousUserData;
+
+    let allStations = readCachedStations();
+    let favorites = startupUserData ? startupUserData.favorites : readLegacyUserData("radio_parsi_favs", 500);
+    let recentPlayed = startupUserData ? startupUserData.recentlyPlayed : readLegacyUserData("radio_parsi_recent", 12);
+
+    function persistUserData() {
+      const payload = JSON.stringify({
+        app: "Radio Parsi",
+        formatVersion: 1,
+        updatedAt: new Date().toISOString(),
+        favorites: favorites.slice(),
+        recentlyPlayed: recentPlayed.slice(0, 12)
+      });
+      try {
+        const current = readUserDataSnapshot(USER_DATA_KEY);
+        if (current) {
+          const rawCurrent = localStorage.getItem(USER_DATA_KEY);
+          if (rawCurrent) localStorage.setItem(USER_DATA_PREVIOUS_KEY, rawCurrent);
+        }
+      } catch (_e) {}
+      try { localStorage.setItem(USER_DATA_KEY, payload); } catch (_e) {}
+      try { localStorage.setItem("radio_parsi_favs", JSON.stringify(favorites)); } catch (_e) {}
+      try { localStorage.setItem("radio_parsi_recent", JSON.stringify(recentPlayed)); } catch (_e) {}
+    }
 
     function rememberRecentStation(station) {
       if (!station || !station.id) return;
       recentPlayed = [String(station.id), ...recentPlayed.filter((id) => id !== String(station.id))].slice(0, 12);
-      try { localStorage.setItem("radio_parsi_recent", JSON.stringify(recentPlayed)); } catch (_e) {}
+      persistUserData();
     }
 
+    if (!primaryUserData) persistUserData();
+
+    window.addEventListener("pagehide", persistUserData);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") persistUserData();
+    });
 
     function createUserBackup() {
       return {
@@ -1191,8 +1242,7 @@ color: var(--text);
         }
         favorites = [...new Set(data.favorites.filter((x) => typeof x === "string"))];
         recentPlayed = [...new Set(data.recentlyPlayed.filter((x) => typeof x === "string"))].slice(0, 12);
-        localStorage.setItem("radio_parsi_favs", JSON.stringify(favorites));
-        localStorage.setItem("radio_parsi_recent", JSON.stringify(recentPlayed));
+        persistUserData();
         onlyFavorites = false;
         favFilterBtn.classList.remove("active");
         renderStations();
@@ -1650,7 +1700,7 @@ color: var(--text);
       } else {
         favorites.push(id);
       }
-      localStorage.setItem("radio_parsi_favs", JSON.stringify(favorites));
+      persistUserData();
       renderStations();
     }
 
