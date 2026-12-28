@@ -33,6 +33,13 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
     private var radioService: RadioPlaybackService? = null
     private var bound = false
     private var pendingPlay: (() -> Unit)? = null
+    private var pendingBackupJson: String? = null
+
+    companion object {
+        private const val REQUEST_CREATE_BACKUP = 8101
+        private const val REQUEST_OPEN_BACKUP = 8102
+        private const val MAX_BACKUP_BYTES = 100_000
+    }
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -70,7 +77,7 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         webView.addJavascriptInterface(ExoBridge(), "AndroidExo")
         bindService(Intent(this, RadioPlaybackService::class.java), connection, Context.BIND_AUTO_CREATE)
         
-        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.8.1")
+        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.8.2")
     }
 
     override fun onRecordingState(state: String, message: String) {
@@ -117,16 +124,28 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         }
 
         @JavascriptInterface
-        fun shareBackup(title: String, backupJson: String) {
-            val safeTitle = title.take(100).ifBlank { "Radio Parsi backup" }
-            val safeBackup = backupJson.take(100000)
+        fun saveBackup(backupJson: String) {
+            val safeBackup = backupJson.take(MAX_BACKUP_BYTES)
             runOnUiThread {
-                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                pendingBackupJson = safeBackup
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
                     type = "application/json"
-                    putExtra(Intent.EXTRA_SUBJECT, safeTitle)
-                    putExtra(Intent.EXTRA_TEXT, safeBackup)
+                    putExtra(Intent.EXTRA_TITLE, "RadioParsi-Backup.json")
                 }
-                startActivity(Intent.createChooser(sendIntent, "ذخیره یا ارسال نسخه پشتیبان"))
+                startActivityForResult(intent, REQUEST_CREATE_BACKUP)
+            }
+        }
+
+        @JavascriptInterface
+        fun restoreBackup() {
+            runOnUiThread {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivityForResult(intent, REQUEST_OPEN_BACKUP)
             }
         }
 
@@ -398,6 +417,72 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         fun stop() { runOnUiThread { radioService?.stopRadio() } }
         @JavascriptInterface
         fun onWebStateChanged(title: String, playing: Boolean) { /* Web fallback only */ }
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data?.data == null) {
+            if (requestCode == REQUEST_CREATE_BACKUP) pendingBackupJson = null
+            return
+        }
+        val uri = data.data!!
+        when (requestCode) {
+            REQUEST_CREATE_BACKUP -> {
+                val payload = pendingBackupJson ?: return
+                pendingBackupJson = null
+                Thread {
+                    val message = try {
+                        contentResolver.openOutputStream(uri)?.use { output ->
+                            output.write(payload.toByteArray(Charsets.UTF_8))
+                            output.flush()
+                        } ?: throw IllegalStateException("امکان نوشتن فایل وجود ندارد")
+                        "نسخهٔ پشتیبان با موفقیت ذخیره شد"
+                    } catch (_: Exception) {
+                        "ذخیرهٔ فایل پشتیبان انجام نشد"
+                    }
+                    runOnUiThread {
+                        if (::webView.isInitialized && !isFinishing) {
+                            webView.evaluateJavascript("window.onNativeBackupResult && window.onNativeBackupResult(" + JSONObjectQuote.quote(message) + ");", null)
+                        }
+                    }
+                }.start()
+            }
+            REQUEST_OPEN_BACKUP -> {
+                Thread {
+                    var payload: String? = null
+                    val message = try {
+                        val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                            val output = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(4096)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > MAX_BACKUP_BYTES) throw IllegalArgumentException("حجم فایل پشتیبان بیش از حد مجاز است")
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: throw IllegalStateException("خواندن فایل ممکن نیست")
+                        payload = String(bytes, Charsets.UTF_8)
+                        "فایل خوانده شد"
+                    } catch (e: Exception) {
+                        e.message ?: "خواندن فایل پشتیبان ناموفق بود"
+                    }
+                    val json = payload
+                    runOnUiThread {
+                        if (::webView.isInitialized && !isFinishing) {
+                            if (json != null) {
+                                webView.evaluateJavascript("window.applyUserBackup && window.applyUserBackup(" + JSONObjectQuote.quote(json) + ");", null)
+                            } else {
+                                webView.evaluateJavascript("window.onNativeBackupResult && window.onNativeBackupResult(" + JSONObjectQuote.quote(message) + ");", null)
+                            }
+                        }
+                    }
+                }.start()
+            }
+        }
     }
 
     override fun onDestroy() {
