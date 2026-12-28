@@ -1178,29 +1178,16 @@ color: var(--text);
       };
     }
 
-    document.getElementById("backupExportBtn").onclick = () => {
-      const payload = JSON.stringify(createUserBackup(), null, 2);
-      if (window.AndroidExo && typeof window.AndroidExo.shareBackup === "function") {
-        window.AndroidExo.shareBackup("پشتیبان رادیو پارسی", payload);
-      } else {
-        const area = document.createElement("textarea");
-        area.value = payload;
-        document.body.appendChild(area);
-        area.select();
-        try { document.execCommand("copy"); alert("متن پشتیبان کپی شد؛ آن را در یک فایل یا یادداشت امن ذخیره کنید."); }
-        catch (_e) { prompt("متن پشتیبان را کپی و ذخیره کنید:", payload); }
-        area.remove();
-      }
+    window.onNativeBackupResult = function(message) {
+      alert(String(message || "عملیات پشتیبان‌گیری انجام شد"));
     };
 
-    document.getElementById("backupImportBtn").onclick = () => {
-      const raw = prompt("متن فایل پشتیبان رادیو پارسی را وارد کنید:");
-      if (!raw) return;
+    window.applyUserBackup = function(raw) {
       try {
-        const data = JSON.parse(raw);
+        const data = typeof raw === "string" ? JSON.parse(raw) : raw;
         if (!data || data.app !== "Radio Parsi" || data.formatVersion !== 1 ||
             !Array.isArray(data.favorites) || !Array.isArray(data.recentlyPlayed)) {
-          throw new Error("فرمت پشتیبان معتبر نیست");
+          throw new Error("فرمت فایل پشتیبان معتبر نیست");
         }
         favorites = [...new Set(data.favorites.filter((x) => typeof x === "string"))];
         recentPlayed = [...new Set(data.recentlyPlayed.filter((x) => typeof x === "string"))].slice(0, 12);
@@ -1212,6 +1199,37 @@ color: var(--text);
         alert("علاقه‌مندی‌ها و تاریخچه با موفقیت بازیابی شدند.");
       } catch (e) {
         alert("بازیابی انجام نشد: " + (e && e.message ? e.message : "فایل پشتیبان نامعتبر است"));
+      }
+    };
+
+    document.getElementById("backupExportBtn").onclick = () => {
+      const payload = JSON.stringify(createUserBackup(), null, 2);
+      if (window.AndroidExo && typeof window.AndroidExo.saveBackup === "function") {
+        window.AndroidExo.saveBackup(payload);
+      } else {
+        const blob = new Blob([payload], { type: "application/json" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "RadioParsi-Backup.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+    };
+
+    document.getElementById("backupImportBtn").onclick = () => {
+      if (window.AndroidExo && typeof window.AndroidExo.restoreBackup === "function") {
+        window.AndroidExo.restoreBackup();
+      } else {
+        const picker = document.createElement("input");
+        picker.type = "file";
+        picker.accept = "application/json,.json";
+        picker.onchange = async () => {
+          const file = picker.files && picker.files[0];
+          if (!file) return;
+          if (file.size > 100000) { alert("حجم فایل پشتیبان بیش از حد مجاز است"); return; }
+          window.applyUserBackup(await file.text());
+        };
+        picker.click();
       }
     };
 
