@@ -77,13 +77,23 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         webView.addJavascriptInterface(ExoBridge(), "AndroidExo")
         bindService(Intent(this, RadioPlaybackService::class.java), connection, Context.BIND_AUTO_CREATE)
         
-        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.8.4")
+        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.8.5")
     }
 
     override fun onRecordingState(state: String, message: String) {
         runOnUiThread {
             if (!::webView.isInitialized || isFinishing) return@runOnUiThread
             webView.evaluateJavascript("window.onNativeRecordingState && window.onNativeRecordingState(" + JSONObjectQuote.quote(state) + "," + JSONObjectQuote.quote(message) + ");", null)
+        }
+    }
+
+    override fun onSleepTimerState(active: Boolean, remainingSeconds: Int, message: String) {
+        runOnUiThread {
+            if (!::webView.isInitialized || isFinishing) return@runOnUiThread
+            webView.evaluateJavascript(
+                "window.onNativeSleepTimerState && window.onNativeSleepTimerState($active,$remainingSeconds," + JSONObjectQuote.quote(message) + ");",
+                null
+            )
         }
     }
 
@@ -146,6 +156,24 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 startActivityForResult(intent, REQUEST_OPEN_BACKUP)
+            }
+        }
+
+        @JavascriptInterface
+        fun setSleepTimer(minutes: Int) {
+            runOnUiThread {
+                val service = radioService
+                if (service != null) service.setSleepTimer(minutes)
+                else webView.evaluateJavascript("window.onNativeSleepTimerState && window.onNativeSleepTimerState(false,0,'سرویس پخش آماده نیست')", null)
+            }
+        }
+
+        @JavascriptInterface
+        fun cancelSleepTimer() {
+            runOnUiThread {
+                val service = radioService
+                if (service != null) service.cancelSleepTimer()
+                else webView.evaluateJavascript("window.onNativeSleepTimerState && window.onNativeSleepTimerState(false,0,'تایمر فعالی وجود ندارد')", null)
             }
         }
 
