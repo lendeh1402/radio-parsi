@@ -623,6 +623,7 @@ color: var(--text);
         <button class="tab-btn active" data-region="all" type="button">همه</button>
         <button class="tab-btn" data-region="domestic" type="button">داخلی</button>
         <button class="tab-btn" data-region="external" type="button">خارجی</button>
+        <button class="tab-btn" data-region="recent" type="button">اخیراً پخش‌شده</button>
       </div>
     </div>
   </header>
@@ -1138,6 +1139,19 @@ color: var(--text);
 
     let allStations = readCachedStations();
     let favorites = (() => { try { const v = JSON.parse(localStorage.getItem("radio_parsi_favs") || "[]"); return Array.isArray(v) ? v : []; } catch (_e) { return []; } })();
+    let recentPlayed = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("radio_parsi_recent") || "[]");
+        return Array.isArray(saved) ? saved.filter((id) => typeof id === "string").slice(0, 12) : [];
+      } catch (_e) { return []; }
+    })();
+
+    function rememberRecentStation(station) {
+      if (!station || !station.id) return;
+      recentPlayed = [String(station.id), ...recentPlayed.filter((id) => id !== String(station.id))].slice(0, 12);
+      try { localStorage.setItem("radio_parsi_recent", JSON.stringify(recentPlayed)); } catch (_e) {}
+    }
+
     let onlyFavorites = false;
     let regionFilter = "all";
     let isFolded = false;
@@ -1435,6 +1449,7 @@ color: var(--text);
       }
 
       currentStation = station;
+      rememberRecentStation(station);
       currentCandidates = candidates;
       currentCandidateIndex = index;
 
@@ -1565,6 +1580,7 @@ color: var(--text);
         if (onlyFavorites && !favorites.includes(st.id)) return false;
         if (regionFilter === "domestic" && !st.isDomestic) return false;
         if (regionFilter === "external" && st.isDomestic) return false;
+        if (regionFilter === "recent" && !recentPlayed.includes(String(st.id))) return false;
         if (!q) return true;
         const hay = `${st.name} ${st.country} ${st.tags}`.toLowerCase();
         return hay.includes(q);
@@ -1682,7 +1698,11 @@ color: var(--text);
       const domesticList = list.filter((s) => s.isDomestic);
       const externalList = list.filter((s) => !s.isDomestic);
 
-      if (regionFilter === "domestic") {
+      if (regionFilter === "recent") {
+        const recentList = list.sort((a, b) => recentPlayed.indexOf(String(a.id)) - recentPlayed.indexOf(String(b.id)));
+        const sec = renderGroup("آخرین رادیوهای پخش‌شده", "domestic", recentList);
+        if (sec) fragment.appendChild(sec);
+      } else if (regionFilter === "domestic") {
         const sec = renderGroup("بخش رادیوهای داخلی", "domestic", domesticList);
         if (sec) fragment.appendChild(sec);
       } else if (regionFilter === "external") {
