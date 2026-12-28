@@ -397,6 +397,19 @@ color: var(--text);
       background: rgba(251, 113, 133, 0.12);
     }
 
+    .share-btn {
+      min-height: 36px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.10);
+      color: #bae6fd;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
     .play-btn {
       background: var(--accent);
       color: #052016;
@@ -1665,6 +1678,25 @@ color: var(--text);
         }
       };
 
+      const shareBtn = document.createElement("button");
+      shareBtn.type = "button";
+      shareBtn.className = "share-btn";
+      shareBtn.textContent = "اشتراک";
+      shareBtn.setAttribute("aria-label", "اشتراک‌گذاری رادیو");
+      shareBtn.onclick = () => {
+        const originalUrl = String(st.url_resolved || st.url || (Array.isArray(st.urls) ? st.urls[0] : "") || "").trim();
+        if (window.AndroidExo && typeof window.AndroidExo.shareStation === "function") {
+          window.AndroidExo.shareStation(st.name || "رادیو پارسی", originalUrl);
+        } else if (navigator.share) {
+          navigator.share({ title: st.name || "رادیو پارسی", text: "شنیدن " + (st.name || "رادیو پارسی") + (originalUrl ? "\\n" + originalUrl : "") }).catch(() => {});
+        } else if (originalUrl && navigator.clipboard) {
+          navigator.clipboard.writeText(originalUrl).then(() => alert("نشانی رادیو کپی شد")).catch(() => {});
+        } else {
+          alert("اشتراک‌گذاری در این دستگاه در دسترس نیست");
+        }
+      };
+
+      actions.appendChild(shareBtn);
       actions.appendChild(favBtn);
       actions.appendChild(playBtn);
 

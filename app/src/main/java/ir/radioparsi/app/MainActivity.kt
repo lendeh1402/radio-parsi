@@ -70,7 +70,7 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         webView.addJavascriptInterface(ExoBridge(), "AndroidExo")
         bindService(Intent(this, RadioPlaybackService::class.java), connection, Context.BIND_AUTO_CREATE)
         
-        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.7.9")
+        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.8.0")
     }
 
     override fun onRecordingState(state: String, message: String) {
@@ -93,6 +93,29 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
     }
 
     inner class ExoBridge {
+        @JavascriptInterface
+        fun shareStation(stationName: String, streamUrl: String) {
+            val safeName = stationName.take(120).ifBlank { "رادیو پارسی" }
+            val safeUrl = streamUrl.trim().take(2048)
+            runOnUiThread {
+                val shareText = buildString {
+                    append("شنیدن ")
+                    append(safeName)
+                    append(" در رادیو پارسی")
+                    if (safeUrl.startsWith("http://") || safeUrl.startsWith("https://")) {
+                        append("\\n")
+                        append(safeUrl)
+                    }
+                }
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, safeName)
+                    putExtra(Intent.EXTRA_TEXT, shareText)
+                }
+                startActivity(Intent.createChooser(sendIntent, "اشتراک‌گذاری رادیو"))
+            }
+        }
+
         @JavascriptInterface
         fun playUrls(title: String, urlsJson: String, startIndex: Int) {
             val urls = ArrayList<String>()

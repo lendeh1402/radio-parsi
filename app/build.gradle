@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 68
-        versionName '1.7.9' // recently played stations
+        versionCode 69
+        versionName '1.8.0' // share radio stations
     }
 
     signingConfigs {
