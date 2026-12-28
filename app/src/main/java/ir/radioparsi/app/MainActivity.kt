@@ -70,7 +70,7 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         webView.addJavascriptInterface(ExoBridge(), "AndroidExo")
         bindService(Intent(this, RadioPlaybackService::class.java), connection, Context.BIND_AUTO_CREATE)
         
-        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.8.0")
+        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.8.1")
     }
 
     override fun onRecordingState(state: String, message: String) {
@@ -113,6 +113,20 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
                     putExtra(Intent.EXTRA_TEXT, shareText)
                 }
                 startActivity(Intent.createChooser(sendIntent, "اشتراک‌گذاری رادیو"))
+            }
+        }
+
+        @JavascriptInterface
+        fun shareBackup(title: String, backupJson: String) {
+            val safeTitle = title.take(100).ifBlank { "Radio Parsi backup" }
+            val safeBackup = backupJson.take(100000)
+            runOnUiThread {
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_SUBJECT, safeTitle)
+                    putExtra(Intent.EXTRA_TEXT, safeBackup)
+                }
+                startActivity(Intent.createChooser(sendIntent, "ذخیره یا ارسال نسخه پشتیبان"))
             }
         }
 

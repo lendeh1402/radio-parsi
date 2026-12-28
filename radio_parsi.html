@@ -630,6 +630,8 @@ color: var(--text);
         />
         <button id="favFilterBtn" class="filter-btn" type="button">علاقه‌مندی‌ها</button>
         <button id="refreshBtn" class="filter-btn active" type="button">بروزرسانی</button>
+        <button id="backupExportBtn" class="filter-btn" type="button">پشتیبان‌گیری</button>
+        <button id="backupImportBtn" class="filter-btn" type="button">بازیابی اطلاعات</button>
       </div>
 
       <div class="tabs-row">
@@ -1164,6 +1166,54 @@ color: var(--text);
       recentPlayed = [String(station.id), ...recentPlayed.filter((id) => id !== String(station.id))].slice(0, 12);
       try { localStorage.setItem("radio_parsi_recent", JSON.stringify(recentPlayed)); } catch (_e) {}
     }
+
+
+    function createUserBackup() {
+      return {
+        app: "Radio Parsi",
+        formatVersion: 1,
+        createdAt: new Date().toISOString(),
+        favorites: favorites.slice(),
+        recentlyPlayed: recentPlayed.slice(0, 12)
+      };
+    }
+
+    document.getElementById("backupExportBtn").onclick = () => {
+      const payload = JSON.stringify(createUserBackup(), null, 2);
+      if (window.AndroidExo && typeof window.AndroidExo.shareBackup === "function") {
+        window.AndroidExo.shareBackup("پشتیبان رادیو پارسی", payload);
+      } else {
+        const area = document.createElement("textarea");
+        area.value = payload;
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand("copy"); alert("متن پشتیبان کپی شد؛ آن را در یک فایل یا یادداشت امن ذخیره کنید."); }
+        catch (_e) { prompt("متن پشتیبان را کپی و ذخیره کنید:", payload); }
+        area.remove();
+      }
+    };
+
+    document.getElementById("backupImportBtn").onclick = () => {
+      const raw = prompt("متن فایل پشتیبان رادیو پارسی را وارد کنید:");
+      if (!raw) return;
+      try {
+        const data = JSON.parse(raw);
+        if (!data || data.app !== "Radio Parsi" || data.formatVersion !== 1 ||
+            !Array.isArray(data.favorites) || !Array.isArray(data.recentlyPlayed)) {
+          throw new Error("فرمت پشتیبان معتبر نیست");
+        }
+        favorites = [...new Set(data.favorites.filter((x) => typeof x === "string"))];
+        recentPlayed = [...new Set(data.recentlyPlayed.filter((x) => typeof x === "string"))].slice(0, 12);
+        localStorage.setItem("radio_parsi_favs", JSON.stringify(favorites));
+        localStorage.setItem("radio_parsi_recent", JSON.stringify(recentPlayed));
+        onlyFavorites = false;
+        favFilterBtn.classList.remove("active");
+        renderStations();
+        alert("علاقه‌مندی‌ها و تاریخچه با موفقیت بازیابی شدند.");
+      } catch (e) {
+        alert("بازیابی انجام نشد: " + (e && e.message ? e.message : "فایل پشتیبان نامعتبر است"));
+      }
+    };
 
     let onlyFavorites = false;
     let regionFilter = "all";
