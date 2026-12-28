@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 72
-        versionName '1.8.3' // resilient automatic favorites and history snapshots
+        versionCode 73
+        versionName '1.8.4' // verified user-data persistence and rollback
     }
 
     signingConfigs {
