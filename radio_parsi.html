@@ -640,6 +640,7 @@ color: var(--text);
         <button class="tab-btn" data-region="external" type="button">خارجی</button>
         <button class="tab-btn" data-region="recent" type="button">اخیراً پخش‌شده</button>
       </div>
+      <div class="sync-note" id="userDataSaveStatus" role="status" aria-live="polite">ذخیره خودکار اطلاعات فعال است</div>
     </div>
   </header>
 
@@ -1186,30 +1187,53 @@ color: var(--text);
     let favorites = startupUserData ? startupUserData.favorites : readLegacyUserData("radio_parsi_favs", 500);
     let recentPlayed = startupUserData ? startupUserData.recentlyPlayed : readLegacyUserData("radio_parsi_recent", 12);
 
+    function setUserDataSaveStatus(ok, message) {
+      const status = document.getElementById("userDataSaveStatus");
+      if (!status) return;
+      status.dataset.state = ok ? "ok" : "error";
+      status.textContent = message || (ok
+        ? "اطلاعات علاقه‌مندی‌ها و تاریخچه ذخیره و بررسی شد"
+        : "هشدار: ذخیره اطلاعات ناموفق بود؛ نسخه قبلی حفظ شده است");
+      status.style.color = ok ? "#6ee7b7" : "#fca5a5";
+    }
+
     function persistUserData() {
+      const safeFavorites = [...new Set(favorites.filter((id) => typeof id === "string"))].slice(0, 500);
+      const safeRecent = [...new Set(recentPlayed.filter((id) => typeof id === "string"))].slice(0, 12);
       const payload = JSON.stringify({
         app: "Radio Parsi",
         formatVersion: 1,
         updatedAt: new Date().toISOString(),
-        favorites: favorites.slice(),
-        recentlyPlayed: recentPlayed.slice(0, 12)
+        favorites: safeFavorites,
+        recentlyPlayed: safeRecent
       });
       try {
-        const current = readUserDataSnapshot(USER_DATA_KEY);
-        if (current) {
-          const rawCurrent = localStorage.getItem(USER_DATA_KEY);
-          if (rawCurrent) localStorage.setItem(USER_DATA_PREVIOUS_KEY, rawCurrent);
+        const rawCurrent = localStorage.getItem(USER_DATA_KEY);
+        if (rawCurrent && readUserDataSnapshot(USER_DATA_KEY)) {
+          try { localStorage.setItem(USER_DATA_PREVIOUS_KEY, rawCurrent); } catch (_e) {}
         }
-      } catch (_e) {}
-      try { localStorage.setItem(USER_DATA_KEY, payload); } catch (_e) {}
-      try { localStorage.setItem("radio_parsi_favs", JSON.stringify(favorites)); } catch (_e) {}
-      try { localStorage.setItem("radio_parsi_recent", JSON.stringify(recentPlayed)); } catch (_e) {}
+        localStorage.setItem(USER_DATA_KEY, payload);
+        const verified = readUserDataSnapshot(USER_DATA_KEY);
+        if (!verified ||
+            JSON.stringify(verified.favorites) !== JSON.stringify(safeFavorites) ||
+            JSON.stringify(verified.recentlyPlayed) !== JSON.stringify(safeRecent)) {
+          throw new Error("تأیید ذخیره‌سازی ناموفق بود");
+        }
+        try { localStorage.setItem("radio_parsi_favs", JSON.stringify(safeFavorites)); } catch (_e) {}
+        try { localStorage.setItem("radio_parsi_recent", JSON.stringify(safeRecent)); } catch (_e) {}
+        setUserDataSaveStatus(true);
+        return true;
+      } catch (_e) {
+        setUserDataSaveStatus(false, "هشدار: ذخیره اطلاعات ناموفق بود؛ نسخه قبلی حفظ شده است. فضای خالی گوشی را بررسی کنید.");
+        return false;
+      }
     }
 
     function rememberRecentStation(station) {
       if (!station || !station.id) return;
+      const previous = recentPlayed.slice();
       recentPlayed = [String(station.id), ...recentPlayed.filter((id) => id !== String(station.id))].slice(0, 12);
-      persistUserData();
+      if (!persistUserData()) recentPlayed = previous;
     }
 
     if (!primaryUserData) persistUserData();
@@ -1240,9 +1264,15 @@ color: var(--text);
             !Array.isArray(data.favorites) || !Array.isArray(data.recentlyPlayed)) {
           throw new Error("فرمت فایل پشتیبان معتبر نیست");
         }
-        favorites = [...new Set(data.favorites.filter((x) => typeof x === "string"))];
+        const oldFavorites = favorites.slice();
+        const oldRecentPlayed = recentPlayed.slice();
+        favorites = [...new Set(data.favorites.filter((x) => typeof x === "string"))].slice(0, 500);
         recentPlayed = [...new Set(data.recentlyPlayed.filter((x) => typeof x === "string"))].slice(0, 12);
-        persistUserData();
+        if (!persistUserData()) {
+          favorites = oldFavorites;
+          recentPlayed = oldRecentPlayed;
+          throw new Error("ذخیره اطلاعات بازیابی‌شده ممکن نشد؛ اطلاعات قبلی حفظ شد");
+        }
         onlyFavorites = false;
         favFilterBtn.classList.remove("active");
         renderStations();
@@ -1695,12 +1725,13 @@ color: var(--text);
     });
 
     function toggleFavorite(id) {
+      const previous = favorites.slice();
       if (favorites.includes(id)) {
         favorites = favorites.filter((item) => item !== id);
       } else {
         favorites.push(id);
       }
-      persistUserData();
+      if (!persistUserData()) favorites = previous;
       renderStations();
     }
 
