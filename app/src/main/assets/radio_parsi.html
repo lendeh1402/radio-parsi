@@ -551,6 +551,7 @@ color: var(--text);
       font-size: 12px;
       cursor: pointer;
     }
+    .server-btn:disabled { opacity: .45; cursor: not-allowed; }
 
     .record-duration{background:#162233;color:#f8fafc;border:1px solid #10b981;border-radius:12px;padding:10px 6px;font:inherit;max-width:112px}.record-btn{background:#7f1d1d;color:#fff;border:1px solid #ef4444;border-radius:12px;padding:10px 12px;font:inherit;font-weight:700}.record-btn.recording{background:#991b1b;animation:recordPulse 1.4s infinite}@keyframes recordPulse{50%{opacity:.68}}
     .download-btn {
@@ -683,6 +684,9 @@ color: var(--text);
       <button id="switchServerBtn" class="server-btn" type="button">تغییر سرور</button>
       <select id="recordDuration" class="record-duration" aria-label="مدت ضبط"><option value="15">۱۵ دقیقه</option><option value="30" selected>۳۰ دقیقه</option><option value="60">۶۰ دقیقه</option><option value="120">۱۲۰ دقیقه</option></select>
       <button id="recordBtn" class="record-btn" type="button">شروع ضبط</button>
+      <select id="sleepTimerDuration" class="record-duration" aria-label="مدت تایمر خواب"><option value="15">خواب ۱۵ دقیقه</option><option value="30" selected>خواب ۳۰ دقیقه</option><option value="45">خواب ۴۵ دقیقه</option><option value="60">خواب ۶۰ دقیقه</option><option value="90">خواب ۹۰ دقیقه</option><option value="120">خواب ۱۲۰ دقیقه</option></select>
+      <button id="sleepTimerBtn" class="server-btn" type="button">تنظیم تایمر</button>
+      <button id="sleepTimerCancelBtn" class="server-btn" type="button" disabled>لغو تایمر</button>
       <button id="downloadBtn" class="download-btn" type="button">دانلود فایل</button>
       <span id="statusDot" class="status-dot"></span>
     </div>
@@ -1071,6 +1075,15 @@ color: var(--text);
       playerStatusEl.textContent = String(message || "");
     };
 
+    window.onNativeSleepTimerState = function(active, remainingSeconds, message) {
+      const cancelButton = document.getElementById("sleepTimerCancelBtn");
+      const setButton = document.getElementById("sleepTimerBtn");
+      if (cancelButton) cancelButton.disabled = !active;
+      if (setButton) setButton.textContent = active ? "تنظیم مجدد تایمر" : "تنظیم تایمر";
+      if (message) playerStatusEl.textContent = String(message);
+      else if (active) playerStatusEl.textContent = "تایمر خواب فعال است • حدود " + Math.max(1, Math.ceil(Number(remainingSeconds || 0) / 60)) + " دقیقه باقی مانده";
+    };
+
     window.onNativeDownloadResult = function(success, message) {
       playerStatusEl.textContent = String(message || (success ? "دانلود به Downloads اضافه شد" : "دانلود انجام نشد"));
     };
@@ -1094,6 +1107,9 @@ color: var(--text);
     const downloadBtn = document.getElementById("downloadBtn");
     const recordBtn = document.getElementById("recordBtn");
     const recordDurationEl = document.getElementById("recordDuration");
+    const sleepTimerDurationEl = document.getElementById("sleepTimerDuration");
+    const sleepTimerBtn = document.getElementById("sleepTimerBtn");
+    const sleepTimerCancelBtn = document.getElementById("sleepTimerCancelBtn");
     const statusDotEl = document.getElementById("statusDot");
     const healthDashboardEl = document.getElementById("healthDashboard");
     const healthDashboardToggleEl = document.getElementById("healthDashboardToggle");
@@ -2008,6 +2024,20 @@ color: var(--text);
     }
 
     stopBtn.onclick = stopPlayback;
+
+    sleepTimerBtn.onclick = () => {
+      const minutes = Math.max(1, Math.min(120, Number(sleepTimerDurationEl.value) || 30));
+      if (window.AndroidExo && typeof window.AndroidExo.setSleepTimer === "function") {
+        window.AndroidExo.setSleepTimer(minutes);
+      } else {
+        playerStatusEl.textContent = "تایمر خواب فقط در نسخه اندروید پشتیبانی می‌شود";
+      }
+    };
+    sleepTimerCancelBtn.onclick = () => {
+      if (window.AndroidExo && typeof window.AndroidExo.cancelSleepTimer === "function") {
+        window.AndroidExo.cancelSleepTimer();
+      }
+    };
 
     switchServerBtn.onclick = () => {
       if (!currentStation || currentCandidates.length === 0) return;
