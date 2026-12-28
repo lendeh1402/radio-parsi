@@ -47,6 +47,7 @@ class RadioPlaybackService : Service() {
     interface PlaybackListener {
         fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean, serverIndex: Int, serverCount: Int)
         fun onRecordingState(state: String, message: String)
+        fun onSleepTimerState(active: Boolean, remainingSeconds: Int, message: String)
     }
 
     inner class LocalBinder : Binder() {
@@ -64,6 +65,8 @@ class RadioPlaybackService : Service() {
     private var lastFailureDetail = ""
     private val failureReports = mutableListOf<String>()
     private val timeoutHandler = Handler(Looper.getMainLooper())
+    private var sleepTimerRunnable: Runnable? = null
+    private var sleepTimerEndAt = 0L
     private var candidateTimeout: Runnable? = null
     private var stallRecovery: Runnable? = null
     private var audioUnderrunRecovery: Runnable? = null
@@ -401,6 +404,7 @@ class RadioPlaybackService : Service() {
                 }
             })
         }
+        restoreSleepTimer()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -425,6 +429,14 @@ class RadioPlaybackService : Service() {
         if (value != null && stationTitle.isNotBlank()) {
             val playing = player?.isPlaying == true
             value.onStateChanged(stationTitle, if (playing) "در حال پخش" else "در حال اتصال", playing, lastError, currentIndex, candidates.size)
+        }
+        if (value != null) {
+            val remaining = sleepTimerRemainingSeconds()
+            value.onSleepTimerState(
+                remaining > 0,
+                remaining,
+                if (remaining > 0) "تایمر خواب فعال است • حدود " + ((remaining + 59) / 60) + " دقیقه باقی مانده" else ""
+            )
         }
     }
 
@@ -719,7 +731,74 @@ class RadioPlaybackService : Service() {
         if (!anySegment) throw IllegalStateException("در مدت ضبط هیچ قطعه صوتی دریافت نشد")
     }
 
+    private fun sleepTimerPrefs() = getSharedPreferences(SLEEP_TIMER_PREFS, MODE_PRIVATE)
+
+    private fun sleepTimerRemainingSeconds(): Int {
+        val remainingMs = sleepTimerEndAt - System.currentTimeMillis()
+        return if (remainingMs > 0L) ((remainingMs + 999L) / 1000L).toInt() else 0
+    }
+
+    private fun cancelSleepTimerInternal() {
+        sleepTimerRunnable?.let { timeoutHandler.removeCallbacks(it) }
+        sleepTimerRunnable = null
+        sleepTimerEndAt = 0L
+        sleepTimerPrefs().edit().remove(SLEEP_TIMER_END_AT_KEY).apply()
+    }
+
+    private fun scheduleSleepTimer() {
+        sleepTimerRunnable?.let { timeoutHandler.removeCallbacks(it) }
+        sleepTimerRunnable = null
+        val expectedEndAt = sleepTimerEndAt
+        if (expectedEndAt <= 0L) return
+        val delay = (expectedEndAt - System.currentTimeMillis()).coerceAtLeast(0L)
+        sleepTimerRunnable = Runnable {
+            sleepTimerRunnable = null
+            if (sleepTimerEndAt == expectedEndAt) {
+                cancelSleepTimerInternal()
+                if (playbackRequested) {
+                    stopRadioWithReason("تایمر خواب به پایان رسید؛ پخش متوقف شد")
+                } else {
+                    listener?.onSleepTimerState(false, 0, "زمان تایمر به پایان رسید")
+                }
+            }
+        }.also { timeoutHandler.postDelayed(it, delay) }
+    }
+
+    private fun restoreSleepTimer() {
+        sleepTimerEndAt = sleepTimerPrefs().getLong(SLEEP_TIMER_END_AT_KEY, 0L)
+        if (sleepTimerEndAt <= 0L) return
+        if (sleepTimerEndAt <= System.currentTimeMillis()) {
+            cancelSleepTimerInternal()
+            return
+        }
+        scheduleSleepTimer()
+    }
+
+    fun setSleepTimer(minutes: Int) {
+        if (!playbackRequested || stationTitle.isBlank()) {
+            listener?.onSleepTimerState(false, 0, "ابتدا یک رادیو را پخش کنید")
+            return
+        }
+        val safeMinutes = minutes.coerceIn(1, 120)
+        sleepTimerEndAt = System.currentTimeMillis() + safeMinutes * 60_000L
+        sleepTimerPrefs().edit().putLong(SLEEP_TIMER_END_AT_KEY, sleepTimerEndAt).apply()
+        scheduleSleepTimer()
+        listener?.onSleepTimerState(true, safeMinutes * 60, "تایمر خواب برای " + safeMinutes + " دقیقه تنظیم شد")
+    }
+
+    fun cancelSleepTimer() {
+        val wasActive = sleepTimerEndAt > System.currentTimeMillis()
+        cancelSleepTimerInternal()
+        listener?.onSleepTimerState(false, 0, if (wasActive) "تایمر خواب لغو شد" else "تایمر فعالی وجود ندارد")
+    }
+
     fun stopRadio() {
+        stopRadioWithReason("پخش متوقف شد")
+    }
+
+    private fun stopRadioWithReason(reason: String) {
+        cancelSleepTimerInternal()
+        listener?.onSleepTimerState(false, 0, if (reason.contains("تایمر خواب")) reason else "")
         recordStableSession()
         playbackRequested = false
         waitingForNetwork = false
@@ -731,7 +810,7 @@ class RadioPlaybackService : Service() {
         player?.stop()
         player?.clearMediaItems()
         lastError = false
-        publish("پخش متوقف شد", false, false)
+        publish(reason, false, false)
         stopForeground(true)
         stopSelf()
     }
@@ -798,6 +877,8 @@ class RadioPlaybackService : Service() {
     override fun onDestroy() {
         playbackRequested = false
         cancelNetworkRetry()
+        sleepTimerRunnable?.let { timeoutHandler.removeCallbacks(it) }
+        sleepTimerRunnable = null
         networkCallback?.let { callback ->
             try { connectivityManager?.unregisterNetworkCallback(callback) } catch (_: Exception) {}
         }
@@ -816,6 +897,8 @@ class RadioPlaybackService : Service() {
         private const val CHANNEL_ID = "radio_parsi_playback"
         private const val NOTIFICATION_ID = 2401
         private const val PLAYBACK_STATE_PREFS = "radio_playback_state"
+        private const val SLEEP_TIMER_PREFS = "radio_sleep_timer"
+        private const val SLEEP_TIMER_END_AT_KEY = "end_at"
         private const val SERVICE_RESTORE_DELAY_MS = 900L
         private const val CANDIDATE_TIMEOUT_MS = 35000L
         private const val CANDIDATE_STALL_TIMEOUT_MS = 12000L
