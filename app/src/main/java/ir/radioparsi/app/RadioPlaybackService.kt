@@ -42,6 +42,7 @@ import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultLoadControl
 import org.json.JSONArray
+import kotlin.math.exp
 
 class RadioPlaybackService : Service() {
     interface PlaybackListener {
@@ -94,11 +95,27 @@ class RadioPlaybackService : Service() {
         val latency = p.getLong("${key}_latency", 0L)
         val samples = p.getInt("${key}_samples", 0)
         val stableSeconds = p.getLong("${key}_stable", 0L)
+        val lastActivity = p.getLong("${key}_last_activity_at", 0L)
+        val lastSuccess = p.getLong("${key}_last_success_at", 0L)
+        val lastFailure = p.getLong("${key}_last_failure_at", 0L)
         if (successes == 0 && failures == 0) return 0.0
+
+        val now = System.currentTimeMillis()
+        val historyAge = if (lastActivity > 0L) (now - lastActivity).coerceAtLeast(0L) else 0L
+        // Old history gradually loses influence so a server can earn its way back.
+        val historyWeight = if (lastActivity > 0L) exp(-historyAge.toDouble() / HISTORY_DECAY_MS) else 1.0
         val averageLatency = if (samples > 0) latency.toDouble() / samples else 15000.0
-        return successes * 3.0 - failures * 4.0 +
+        val historicalScore = successes * 3.0 - failures * 4.0 +
             (stableSeconds.coerceAtMost(1800L) / 60.0) -
             (averageLatency / 10000.0)
+
+        val recentSuccessBoost = if (lastSuccess > 0L) {
+            4.0 * exp(-((now - lastSuccess).coerceAtLeast(0L).toDouble() / RECENT_SUCCESS_DECAY_MS))
+        } else 0.0
+        val recentFailurePenalty = if (lastFailure > 0L) {
+            8.0 * exp(-((now - lastFailure).coerceAtLeast(0L).toDouble() / RECENT_FAILURE_DECAY_MS))
+        } else 0.0
+        return historicalScore * historyWeight + recentSuccessBoost - recentFailurePenalty
     }
 
     private fun isServerInCooldown(url: String): Boolean {
@@ -124,6 +141,8 @@ class RadioPlaybackService : Service() {
             .putInt("${key}_ok", p.getInt("${key}_ok", 0) + 1)
             .putInt("${key}_samples", samples + 1)
             .putLong("${key}_latency", p.getLong("${key}_latency", 0L) + elapsed)
+            .putLong("${key}_last_activity_at", System.currentTimeMillis())
+            .putLong("${key}_last_success_at", System.currentTimeMillis())
             .remove("${key}_cooldown_until")
             .apply()
         candidateLatencyRecorded = true
@@ -144,6 +163,8 @@ class RadioPlaybackService : Service() {
             .putInt("${key}_failure_streak", failureStreak)
             .putLong("${key}_stable", p.getLong("${key}_stable", 0L) + stable)
             .putLong("${key}_cooldown_until", System.currentTimeMillis() + cooldownMs)
+            .putLong("${key}_last_activity_at", System.currentTimeMillis())
+            .putLong("${key}_last_failure_at", System.currentTimeMillis())
             .apply()
         candidateFailureRecorded = true
         candidatePlayingSince = 0L
@@ -939,6 +960,9 @@ class RadioPlaybackService : Service() {
         private const val SERVER_COOLDOWN_MS = 180000L
         private const val MAX_SERVER_COOLDOWN_MS = 1800000L
         private const val STABLE_SESSION_RESET_SECONDS = 120L
+        private const val HISTORY_DECAY_MS = 7L * 24L * 60L * 60L * 1000L
+        private const val RECENT_SUCCESS_DECAY_MS = 24L * 60L * 60L * 1000L
+        private const val RECENT_FAILURE_DECAY_MS = 6L * 60L * 60L * 1000L
         private const val NETWORK_RETRY_INTERVAL_MS = 25000L
     }
 }
