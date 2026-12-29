@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 79
-        versionName '1.9.0' // live favorites shortcut count
+        versionCode 80
+        versionName '1.9.1' // normalized search and smart favorites order
     }
 
     signingConfigs {
