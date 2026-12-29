@@ -17,7 +17,7 @@ android {
         minSdk 23
         targetSdk 34
         versionCode 75
-        versionName '1.8.6' // live playback diagnostics panel
+        versionName '1.8.6' // live playback diagnostics panel - compile fix
     }
 
     signingConfigs {
