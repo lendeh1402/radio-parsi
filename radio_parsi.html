@@ -1296,6 +1296,14 @@ color: var(--text);
     let favorites = startupUserData ? startupUserData.favorites : readLegacyUserData("radio_parsi_favs", 500);
     let recentPlayed = startupUserData ? startupUserData.recentlyPlayed : readLegacyUserData("radio_parsi_recent", 12);
 
+    function refreshFavoritesShortcut() {
+      if (!favFilterBtn) return;
+      const count = favorites.length;
+      favFilterBtn.textContent = count ? `علاقه‌مندی‌ها (${count})` : "علاقه‌مندی‌ها";
+      favFilterBtn.title = count ? `${count} رادیو در علاقه‌مندی‌ها؛ برای نمایش لمس کنید` : "هنوز رادیویی به علاقه‌مندی‌ها اضافه نشده";
+      favFilterBtn.setAttribute("aria-label", count ? `نمایش ${count} رادیوی مورد علاقه` : "نمایش علاقه‌مندی‌ها");
+    }
+
     function setUserDataSaveStatus(ok, message) {
       const status = document.getElementById("userDataSaveStatus");
       if (!status) return;
@@ -1331,6 +1339,7 @@ color: var(--text);
         try { localStorage.setItem("radio_parsi_favs", JSON.stringify(safeFavorites)); } catch (_e) {}
         try { localStorage.setItem("radio_parsi_recent", JSON.stringify(safeRecent)); } catch (_e) {}
         setUserDataSaveStatus(true);
+        refreshFavoritesShortcut();
         return true;
       } catch (_e) {
         setUserDataSaveStatus(false, "هشدار: ذخیره اطلاعات ناموفق بود؛ نسخه قبلی حفظ شده است. فضای خالی گوشی را بررسی کنید.");
@@ -1346,6 +1355,7 @@ color: var(--text);
       refreshLastRadioButton();
     }
 
+    refreshFavoritesShortcut();
     if (!primaryUserData) persistUserData();
 
     window.addEventListener("pagehide", persistUserData);
