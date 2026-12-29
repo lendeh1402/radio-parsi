@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 77
-        versionName '1.8.8' // compact player controls
+        versionCode 78
+        versionName '1.8.9' // preserve compact layout and add quick replay
     }
 
     signingConfigs {
