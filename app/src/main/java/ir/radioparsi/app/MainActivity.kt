@@ -97,13 +97,14 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         }
     }
 
-    override fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean, serverIndex: Int, serverCount: Int) {
+    override fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean, serverIndex: Int, serverCount: Int, serverHost: String, stableSeconds: Long, switchCount: Int, networkAvailable: Boolean) {
         runOnUiThread {
             if (!::webView.isInitialized || isFinishing) return@runOnUiThread
             val safeTitle = JSONObjectQuote.quote(title)
             val safeState = JSONObjectQuote.quote(state)
             webView.evaluateJavascript(
-                "window.onNativeExoState && window.onNativeExoState($safeTitle,$safeState,$playing,$error,$serverIndex,$serverCount);",
+                "window.onNativeExoState && window.onNativeExoState($safeTitle,$safeState,$playing,$error,$serverIndex,$serverCount," +
+                    JSONObjectQuote.quote(serverHost) + ",$stableSeconds,$switchCount,$networkAvailable);",
                 null
             )
         }
