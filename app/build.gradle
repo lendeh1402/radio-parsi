@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 74
-        versionName '1.8.5' // persistent background sleep timer
+        versionCode 75
+        versionName '1.8.6' // live playback diagnostics panel
     }
 
     signingConfigs {
