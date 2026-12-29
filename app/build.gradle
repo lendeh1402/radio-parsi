@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 75
-        versionName '1.8.6' // live playback diagnostics panel - compile fix
+        versionCode 76
+        versionName '1.8.7' // recency-aware smart server ranking
     }
 
     signingConfigs {
