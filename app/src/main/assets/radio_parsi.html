@@ -1870,14 +1870,14 @@ color: var(--text);
       return String(value || "")
         .toLowerCase()
         .normalize("NFD")
-        .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
         .replace(/[يى]/g, "ی")
         .replace(/ك/g, "ک")
         .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
         .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06F0))
-        .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
         .trim()
-        .replace(/\\s+/g, " ");
+        .replace(/\s+/g, " ");
     }
 
     function getFilteredStations() {
