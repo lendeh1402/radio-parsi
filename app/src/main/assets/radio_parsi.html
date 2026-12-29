@@ -124,6 +124,7 @@ color: var(--text);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       margin-top: 10px;
       padding: 8px 10px;
@@ -156,6 +157,25 @@ color: var(--text);
       padding: 2px 8px;
       border-radius: 999px;
     }
+
+    .last-radio-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(16,185,129,.45);
+      background: rgba(16,185,129,.14);
+      color: #6ee7b7;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .last-radio-btn:disabled { opacity: .48; }
+    .last-radio-btn:not(:disabled) { box-shadow: 0 0 10px rgba(16,185,129,.10); }
 
     .drawer {
       max-height: 250px;
@@ -639,6 +659,7 @@ color: var(--text);
         <span class="lbl-domestic">رادیوهای داخلی</span>
         <span class="lbl-external">رادیوهای خارجی</span>
       </div>
+      <button id="lastRadioPlayBtn" class="last-radio-btn" type="button" disabled>▶ پخش آخرین رادیو</button>
       <button id="healthDashboardToggle" class="health-dashboard-toggle" type="button">سلامت همه رادیوها</button>
       <div class="light-show header-light" id="headerLightShow" aria-hidden="true">
         <span class="light-bar"></span>
@@ -1322,6 +1343,7 @@ color: var(--text);
       const previous = recentPlayed.slice();
       recentPlayed = [String(station.id), ...recentPlayed.filter((id) => id !== String(station.id))].slice(0, 12);
       if (!persistUserData()) recentPlayed = previous;
+      refreshLastRadioButton();
     }
 
     if (!primaryUserData) persistUserData();
@@ -2094,6 +2116,30 @@ color: var(--text);
         }
       }
     }
+
+    function refreshLastRadioButton() {
+      const button = document.getElementById("lastRadioPlayBtn");
+      if (!button) return;
+      const lastId = recentPlayed.length ? String(recentPlayed[0]) : "";
+      const station = lastId ? allStations.find((item) => String(item.id) === lastId) : null;
+      button.disabled = !station;
+      button.textContent = station ? "▶ پخش آخرین رادیو: " + station.name : "▶ هنوز رادیویی پخش نشده";
+      button.title = station ? "پخش دوباره " + station.name : "ابتدا یک رادیو را پخش کنید";
+    }
+
+    const lastRadioPlayBtn = document.getElementById("lastRadioPlayBtn");
+    if (lastRadioPlayBtn) {
+      lastRadioPlayBtn.onclick = () => {
+        const lastId = recentPlayed.length ? String(recentPlayed[0]) : "";
+        const station = lastId ? allStations.find((item) => String(item.id) === lastId) : null;
+        if (!station) {
+          refreshLastRadioButton();
+          return;
+        }
+        tryPlayCandidate(station, buildStreamCandidates(station), 0);
+      };
+    }
+    refreshLastRadioButton();
 
     const diagnosticsToggleBtn = document.getElementById('diagnosticsToggleBtn');
     const playDiagnosticsEl = document.getElementById('playDiagnostics');
