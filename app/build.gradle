@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 83
-        versionName '1.9.4' // fix Persian search script startup
+        versionCode 84
+        versionName '1.9.5' // recover built-in station list on startup
     }
 
     signingConfigs {
