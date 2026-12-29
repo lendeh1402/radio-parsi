@@ -480,6 +480,24 @@ color: var(--text);
       margin-top: 2px;
     }
 
+    .play-diagnostics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+    }
+    .diagnostic-item { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .diagnostic-label { color: var(--muted); font-size: 9px; white-space: nowrap; }
+    .diagnostic-value { color: var(--text); font-size: 11px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .diagnostic-value.online { color: #34d399; }
+    .diagnostic-value.offline { color: #fb7185; }
+    @media (max-width: 420px) {
+      .play-diagnostics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
     .light-show {
       display: flex;
       align-items: center;
@@ -678,6 +696,12 @@ color: var(--text);
         <span class="light-bar"></span>
         <span class="light-bar"></span>
       </div>
+    </div>
+    <div class="play-diagnostics" id="playDiagnostics" aria-live="polite">
+      <div class="diagnostic-item"><span class="diagnostic-label">وضعیت اینترنت</span><span class="diagnostic-value" id="diagnosticNetwork">در حال بررسی</span></div>
+      <div class="diagnostic-item"><span class="diagnostic-label">سرور فعال</span><span class="diagnostic-value" id="diagnosticServer">—</span></div>
+      <div class="diagnostic-item"><span class="diagnostic-label">اتصال پایدار</span><span class="diagnostic-value" id="diagnosticUptime">۰۰:۰۰</span></div>
+      <div class="diagnostic-item"><span class="diagnostic-label">تغییر سرور</span><span class="diagnostic-value" id="diagnosticSwitches">۰ بار</span></div>
     </div>
     <div class="player-controls">
       <button id="stopBtn" class="stop-btn" type="button">توقف</button>
@@ -1055,10 +1079,43 @@ color: var(--text);
       } catch (_e) {}
     }
 
-    window.onNativeExoState = function(title, state, isPlaying, isError, serverIndex, serverCount) {
+    let diagnosticBaseSeconds = 0;
+    let diagnosticStartedAt = 0;
+    const diagnosticNetworkEl = document.getElementById("diagnosticNetwork");
+    const diagnosticServerEl = document.getElementById("diagnosticServer");
+    const diagnosticUptimeEl = document.getElementById("diagnosticUptime");
+    const diagnosticSwitchesEl = document.getElementById("diagnosticSwitches");
+
+    function formatDiagnosticTime(totalSeconds) {
+      const seconds = Math.max(0, Math.floor(totalSeconds));
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const remainder = seconds % 60;
+      const pad = (value) => String(value).padStart(2, "0");
+      return hours > 0 ? pad(hours) + ":" + pad(minutes) + ":" + pad(remainder) : pad(minutes) + ":" + pad(remainder);
+    }
+
+    function refreshDiagnosticUptime() {
+      const elapsed = diagnosticStartedAt ? diagnosticBaseSeconds + Math.floor((Date.now() - diagnosticStartedAt) / 1000) : diagnosticBaseSeconds;
+      if (diagnosticUptimeEl) diagnosticUptimeEl.textContent = formatDiagnosticTime(elapsed);
+    }
+    setInterval(refreshDiagnosticUptime, 1000);
+
+    window.onNativeExoState = function(title, state, isPlaying, isError, serverIndex, serverCount, serverHost, stableSeconds, switchCount, networkAvailable) {
       nativeIsPlaying = Boolean(isPlaying);
       if (title) nowTitleEl.textContent = title;
       if (Number.isInteger(serverIndex) && serverIndex >= 0 && serverIndex < serverCount) currentCandidateIndex = serverIndex;
+      if (Number.isFinite(Number(stableSeconds))) {
+        diagnosticBaseSeconds = Math.max(0, Number(stableSeconds));
+        diagnosticStartedAt = isPlaying ? Date.now() : 0;
+      }
+      if (diagnosticNetworkEl) {
+        diagnosticNetworkEl.textContent = networkAvailable ? "متصل" : "قطع / نامشخص";
+        diagnosticNetworkEl.className = "diagnostic-value " + (networkAvailable ? "online" : "offline");
+      }
+      if (diagnosticServerEl) diagnosticServerEl.textContent = serverHost || "در انتظار اتصال";
+      if (diagnosticSwitchesEl) diagnosticSwitchesEl.textContent = String(Math.max(0, Number(switchCount) || 0)) + " بار";
+      refreshDiagnosticUptime();
       if (Number.isInteger(serverCount) && serverCount > 0) {
         playerStatusEl.textContent = String(state || (isPlaying ? "در حال پخش" : "متوقف")) +
           " • سرور " + (currentCandidateIndex + 1) + " از " + serverCount;
