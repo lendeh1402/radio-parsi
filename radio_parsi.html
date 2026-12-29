@@ -759,7 +759,7 @@ color: var(--text);
 
     // Keep previously discovered stations between launches. A failed directory
     // request must never shrink the user's station list.
-    const STATION_CACHE_KEY = "radio_parsi_station_cache_v7";
+    const STATION_CACHE_KEY = "radio_parsi_station_cache_v8";
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       // Multiple published IRIB stream families. Keep the primary CDN first,
@@ -2052,8 +2052,19 @@ color: var(--text);
     }
 
     function isPersianCandidate(name, tags, lang) {
-      const text = `${name || ""} ${tags || ""} ${lang || ""}`.toLowerCase();
-      return /[\u0600-\u06FF]/.test(name || "") || text.includes("persian") || text.includes("farsi");
+      const clean = (value) => String(value || "").toLowerCase()
+        .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+        .replace(/[\\u060C\\u061B\\u061F,;|/]+/g, " ")
+        .replace(/\\s+/g, " ").trim();
+      const languageTokens = clean(lang).split(" ");
+      const tagTokens = clean(tags).split(" ");
+      const explicitLanguage = languageTokens.some((v) => ["persian", "farsi", "فارسی"].includes(v));
+      const explicitTag = tagTokens.some((v) => ["persian", "farsi", "فارسی"].includes(v));
+      // Arabic script alone is not proof of Persian audio.
+      const persianName = (String(name || "").match(/[پچژگکی]/g) || []).length >= 2;
+      const combined = clean(`${name || ""} ${tags || ""}`);
+      if (/(^|\\s)(phungi|phung|audio pirates)(\\s|$)/.test(combined)) return false;
+      return explicitLanguage || explicitTag || persianName;
     }
 
     async function loadApiStations(isManual = false) {
@@ -2130,7 +2141,12 @@ color: var(--text);
         });
 
         if (fetched.length > 0) {
-          const previousDynamic = allStations.filter((s) => !BASE_STATIONS.some((b) => b.id === s.id));
+          // Keep only verified Persian-language dynamic stations. This purges
+          // old cached non-Persian entries during a successful manual refresh.
+          const previousDynamic = allStations.filter((s) =>
+            !BASE_STATIONS.some((b) => b.id === s.id) &&
+            isPersianCandidate(s.name, s.tags, s.language)
+          );
           const merged = normalizeStationList([...previousDynamic, ...fetched]);
           allStations = merged;
           saveCachedStations(allStations);
