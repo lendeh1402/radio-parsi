@@ -1855,18 +1855,46 @@ color: var(--text);
       renderStations();
     }
 
+    function normalizeSearchText(value) {
+      return String(value || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+        .replace(/[يى]/g, "ی")
+        .replace(/ك/g, "ک")
+        .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+        .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06F0))
+        .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+        .trim()
+        .replace(/\\s+/g, " ");
+    }
+
     function getFilteredStations() {
-      const q = searchInputEl.value.trim().toLowerCase();
-      return allStations.filter((st) => {
+      const query = normalizeSearchText(searchInputEl.value);
+      const queryTerms = query ? query.split(" ").filter(Boolean) : [];
+      const filtered = allStations.filter((st) => {
         if (isExcludedStation(st)) return false;
         if (onlyFavorites && !favorites.includes(st.id)) return false;
         if (regionFilter === "domestic" && !st.isDomestic) return false;
         if (regionFilter === "external" && st.isDomestic) return false;
         if (regionFilter === "recent" && !recentPlayed.includes(String(st.id))) return false;
-        if (!q) return true;
-        const hay = `${st.name} ${st.country} ${st.tags}`.toLowerCase();
-        return hay.includes(q);
+        if (!queryTerms.length) return true;
+        const hay = normalizeSearchText(`${st.name} ${st.country} ${st.tags} ${st.badge || ""}`);
+        return queryTerms.every((term) => hay.includes(term));
       });
+
+      // In favorites view, recently played favorites appear first; the rest
+      // remain available in a stable Persian alphabetical order.
+      if (onlyFavorites) {
+        const recentOrder = new Map(recentPlayed.map((id, index) => [String(id), index]));
+        filtered.sort((a, b) => {
+          const aRecent = recentOrder.has(String(a.id)) ? recentOrder.get(String(a.id)) : Number.MAX_SAFE_INTEGER;
+          const bRecent = recentOrder.has(String(b.id)) ? recentOrder.get(String(b.id)) : Number.MAX_SAFE_INTEGER;
+          if (aRecent !== bRecent) return aRecent - bRecent;
+          return String(a.name || "").localeCompare(String(b.name || ""), "fa");
+        });
+      }
+      return filtered;
     }
 
     function buildStationCard(st) {
