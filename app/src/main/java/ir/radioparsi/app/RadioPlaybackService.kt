@@ -45,7 +45,7 @@ import org.json.JSONArray
 
 class RadioPlaybackService : Service() {
     interface PlaybackListener {
-        fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean, serverIndex: Int, serverCount: Int)
+        fun onStateChanged(title: String, state: String, playing: Boolean, error: Boolean, serverIndex: Int, serverCount: Int, serverHost: String, stableSeconds: Long, switchCount: Int, networkAvailable: Boolean)
         fun onRecordingState(state: String, message: String)
         fun onSleepTimerState(active: Boolean, remainingSeconds: Int, message: String)
     }
@@ -76,6 +76,7 @@ class RadioPlaybackService : Service() {
     private var candidateStartedAt = 0L
     private var candidatePlayingSince = 0L
     private var candidateLatencyRecorded = false
+    private var serverSwitchCount = 0
 
     private fun candidateMetricKey(url: String): String {
         val host = try { Uri.parse(url).host?.lowercase().orEmpty() } catch (_: Exception) { "" }
@@ -251,7 +252,16 @@ class RadioPlaybackService : Service() {
         connectivityManager = manager
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                timeoutHandler.post { retryPlaybackAfterNetworkReturns() }
+                timeoutHandler.post {
+                    retryPlaybackAfterNetworkReturns()
+                    publish(if (player?.isPlaying == true) "در حال پخش" else "اتصال اینترنت برقرار شد", player?.isPlaying == true, false)
+                }
+            }
+
+            override fun onLost(network: Network) {
+                timeoutHandler.post {
+                    publish("اتصال اینترنت قطع شد", false, true)
+                }
             }
         }
         networkCallback = callback
@@ -445,6 +455,7 @@ class RadioPlaybackService : Service() {
         waitingForNetwork = false
         cancelNetworkRetry()
         stationTitle = title
+        serverSwitchCount = 0
         candidates = if (startIndex <= 0) rankCandidates(urls) else urls
         currentIndex = startIndex.coerceAtLeast(0)
         persistPlaybackState(true)
@@ -500,6 +511,7 @@ class RadioPlaybackService : Service() {
 
     private fun playNextCandidate() {
         cancelCandidateTimeout()
+        if (currentIndex + 1 < candidates.size) serverSwitchCount++
         currentIndex++
         persistPlaybackState(true)
         if (currentIndex < candidates.size) {
@@ -516,6 +528,7 @@ class RadioPlaybackService : Service() {
         if (candidates.isEmpty()) return
         recordStableSession()
         cancelStallRecovery()
+        serverSwitchCount++
         currentIndex = (currentIndex + 1) % candidates.size
         lastError = false
         lastFailureDetail = ""
@@ -843,8 +856,27 @@ class RadioPlaybackService : Service() {
             .joinToString(" ← ")
         return (error.errorCodeName + " • " + chain).take(180)
     }
+    private fun isInternetAvailable(): Boolean {
+        return try {
+            val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = manager.activeNetwork ?: return false
+            val capabilities = manager.getNetworkCapabilities(network) ?: return false
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun publish(state: String, playing: Boolean, error: Boolean) {
-        listener?.onStateChanged(stationTitle, state, playing, error, currentIndex, candidates.size)
+        val host = try { Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host.orEmpty() }
+            catch (_: Exception) { "" }
+        val stableSeconds = if (playing && candidatePlayingSince > 0L)
+            ((System.currentTimeMillis() - candidatePlayingSince) / 1000L).coerceAtLeast(0L) else 0L
+        listener?.onStateChanged(
+            stationTitle, state, playing, error, currentIndex, candidates.size,
+            host, stableSeconds, serverSwitchCount, isInternetAvailable()
+        )
     }
 
     private fun createNotificationChannel() {
