@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 80
-        versionName '1.9.1' // normalized search and smart favorites order
+        versionCode 81
+        versionName '1.9.2' // strict Persian-only station refresh
     }
 
     signingConfigs {
