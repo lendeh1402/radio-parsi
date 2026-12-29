@@ -759,7 +759,7 @@ color: var(--text);
 
     // Keep previously discovered stations between launches. A failed directory
     // request must never shrink the user's station list.
-    const STATION_CACHE_KEY = "radio_parsi_station_cache_v9";
+    const STATION_CACHE_KEY = "radio_parsi_station_cache_v10";
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       // Multiple published IRIB stream families. Keep the primary CDN first,
@@ -1258,11 +1258,18 @@ color: var(--text);
     }
 
     function readCachedStations() {
+      // Always start with the built-in station catalogue. A stale, malformed,
+      // or partially migrated cache must never leave the first screen empty.
+      const safeBase = BASE_STATIONS.filter((s) => s && Array.isArray(s.urls) && s.urls.length > 0);
       try {
-        const saved = JSON.parse(localStorage.getItem(STATION_CACHE_KEY) || "[]");
-        return normalizeStationList(saved);
+        const raw = localStorage.getItem(STATION_CACHE_KEY);
+        const saved = raw ? JSON.parse(raw) : [];
+        const normalized = normalizeStationList(saved);
+        return Array.isArray(normalized) && normalized.length >= 5
+          ? normalized
+          : normalizeStationList([]);
       } catch (_e) {
-        return BASE_STATIONS.filter((s) => !isExcludedStation(s));
+        return safeBase;
       }
     }
 
