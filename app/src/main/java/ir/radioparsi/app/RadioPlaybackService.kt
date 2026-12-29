@@ -260,7 +260,8 @@ class RadioPlaybackService : Service() {
 
             override fun onLost(network: Network) {
                 timeoutHandler.post {
-                    publish("اتصال اینترنت قطع شد", false, true)
+                    val stillPlaying = player?.isPlaying == true
+                    publish("اتصال اینترنت قطع شد", stillPlaying, true)
                 }
             }
         }
@@ -871,7 +872,7 @@ class RadioPlaybackService : Service() {
     private fun publish(state: String, playing: Boolean, error: Boolean) {
         val host = try { Uri.parse(candidates.getOrNull(currentIndex).orEmpty()).host.orEmpty() }
             catch (_: Exception) { "" }
-        val stableSeconds = if (playing && candidatePlayingSince > 0L)
+        val stableSeconds = if (candidatePlayingSince > 0L)
             ((System.currentTimeMillis() - candidatePlayingSince) / 1000L).coerceAtLeast(0L) else 0L
         listener?.onStateChanged(
             stationTitle, state, playing, error, currentIndex, candidates.size,
