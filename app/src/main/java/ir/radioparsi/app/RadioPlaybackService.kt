@@ -439,7 +439,7 @@ class RadioPlaybackService : Service() {
         listener = value
         if (value != null && stationTitle.isNotBlank()) {
             val playing = player?.isPlaying == true
-            value.onStateChanged(stationTitle, if (playing) "در حال پخش" else "در حال اتصال", playing, lastError, currentIndex, candidates.size)
+            publish(if (playing) "در حال پخش" else "در حال اتصال", playing, lastError)
         }
         if (value != null) {
             val remaining = sleepTimerRemainingSeconds()
