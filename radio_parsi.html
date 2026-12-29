@@ -28,7 +28,7 @@
 
     body {
       margin: 0;
-      padding: 0 14px 156px 14px;
+      padding: 0 14px 205px 14px;
       background: #07111f;
       background-image: none;
 color: var(--text);
@@ -498,6 +498,8 @@ color: var(--text);
       .play-diagnostics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
+    .diagnostics-toggle{background:rgba(56,189,248,.12);color:#7dd3fc;border:1px solid rgba(56,189,248,.32);border-radius:9px;padding:5px 9px;font:inherit;font-size:10px;white-space:nowrap;flex-shrink:0}
+    .play-diagnostics[hidden]{display:none!important}
     .light-show {
       display: flex;
       align-items: center;
@@ -545,9 +547,19 @@ color: var(--text);
     .player-controls {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 1px;
     }
+    .player-controls::-webkit-scrollbar{display:none}
+    .player-controls > *{flex-shrink:0}
+    .player-bar{gap:6px;padding:7px 12px 9px}
+    .now-title{font-size:13px}
+    .stop-btn,.server-btn,.download-btn{padding:6px 10px;font-size:11px}
+    .record-btn{padding:7px 10px;font-size:11px}
+    .record-duration{padding:7px 5px;font-size:11px;max-width:104px}
 
     .stop-btn {
       background: var(--accent);
@@ -688,6 +700,7 @@ color: var(--text);
         <div class="now-title" id="nowTitle">هیچ شبکه‌ای انتخاب نشده است</div>
         <div id="playerStatus" class="player-status">آماده پخش</div>
       </div>
+      <button id="diagnosticsToggleBtn" class="diagnostics-toggle" type="button" aria-expanded="false">جزئیات</button>
       <div class="light-show footer-light" id="footerLightShow" aria-hidden="true">
         <span class="light-bar"></span>
         <span class="light-bar"></span>
@@ -697,7 +710,7 @@ color: var(--text);
         <span class="light-bar"></span>
       </div>
     </div>
-    <div class="play-diagnostics" id="playDiagnostics" aria-live="polite">
+    <div class="play-diagnostics" id="playDiagnostics" aria-live="polite" hidden>
       <div class="diagnostic-item"><span class="diagnostic-label">وضعیت اینترنت</span><span class="diagnostic-value" id="diagnosticNetwork">در حال بررسی</span></div>
       <div class="diagnostic-item"><span class="diagnostic-label">سرور فعال</span><span class="diagnostic-value" id="diagnosticServer">—</span></div>
       <div class="diagnostic-item"><span class="diagnostic-label">اتصال پایدار</span><span class="diagnostic-value" id="diagnosticUptime">۰۰:۰۰</span></div>
@@ -708,6 +721,8 @@ color: var(--text);
       <button id="switchServerBtn" class="server-btn" type="button">تغییر سرور</button>
       <select id="recordDuration" class="record-duration" aria-label="مدت ضبط"><option value="15">۱۵ دقیقه</option><option value="30" selected>۳۰ دقیقه</option><option value="60">۶۰ دقیقه</option><option value="120">۱۲۰ دقیقه</option></select>
       <button id="recordBtn" class="record-btn" type="button">شروع ضبط</button>
+    </div>
+    <div class="player-controls secondary-controls">
       <select id="sleepTimerDuration" class="record-duration" aria-label="مدت تایمر خواب"><option value="15">خواب ۱۵ دقیقه</option><option value="30" selected>خواب ۳۰ دقیقه</option><option value="45">خواب ۴۵ دقیقه</option><option value="60">خواب ۶۰ دقیقه</option><option value="90">خواب ۹۰ دقیقه</option><option value="120">خواب ۱۲۰ دقیقه</option></select>
       <button id="sleepTimerBtn" class="server-btn" type="button">تنظیم تایمر</button>
       <button id="sleepTimerCancelBtn" class="server-btn" type="button" disabled>لغو تایمر</button>
@@ -2079,6 +2094,14 @@ color: var(--text);
         }
       }
     }
+
+    const diagnosticsToggleBtn = document.getElementById('diagnosticsToggleBtn');
+    const playDiagnosticsEl = document.getElementById('playDiagnostics');
+    diagnosticsToggleBtn.onclick = () => {
+      playDiagnosticsEl.hidden = !playDiagnosticsEl.hidden;
+      diagnosticsToggleBtn.textContent = playDiagnosticsEl.hidden ? 'جزئیات' : 'بستن جزئیات';
+      diagnosticsToggleBtn.setAttribute('aria-expanded', String(!playDiagnosticsEl.hidden));
+    };
 
     stopBtn.onclick = stopPlayback;
 
