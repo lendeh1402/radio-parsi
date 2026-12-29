@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 82
-        versionName '1.9.3' // remove Phungi and add verified Persian stations
+        versionCode 83
+        versionName '1.9.4' // fix Persian search script startup
     }
 
     signingConfigs {
