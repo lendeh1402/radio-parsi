@@ -759,7 +759,7 @@ color: var(--text);
 
     // Keep previously discovered stations between launches. A failed directory
     // request must never shrink the user's station list.
-    const STATION_CACHE_KEY = "radio_parsi_station_cache_v8";
+    const STATION_CACHE_KEY = "radio_parsi_station_cache_v9";
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       // Multiple published IRIB stream families. Keep the primary CDN first,
@@ -832,6 +832,16 @@ color: var(--text);
       createIribStation("irib-namayesh", "رادیو نمایش", "IRIB Radio Namayesh", ["radionamayesh", "radio-namayesh"], "نمایش"),
       createIribStation("irib-goftogu", "رادیو گفتگو", "IRIB Radio Goftogu", ["radiogoftogoo", "radiogoftogu", "radio-goftogu"], "گفتگو,گفت‌وگو"),
       createIribStation("irib-saba", "رادیو صبا", "IRIB Radio Saba", ["radiosaba", "radio-saba"], "صبا"),
+      {
+        id: "radio-faaz",
+        name: "Radio Faaz | رادیو فاز",
+        country: "Germany • Hamburg",
+        tags: "persian,farsi,iranian,radio faaz,فاز,music,pop",
+        badge: "موسیقی فارسی",
+        isDomestic: false,
+        preferDirect: true,
+        urls: ["https://free.rcast.net/230792"]
+      },
       {
         id: "radio-navahang",
         name: "Radio Navahang",
@@ -1094,6 +1104,7 @@ color: var(--text);
       const text = " " + normalize([station.name, station.country, station.tags].join(" ")) + " ";
       const blockedTerms = [
         "al bilad", "yaqoubi", "امبدد", "embed",
+        "phungi", "phung", "audio pirates",
         "religious", "religion", "christian", "islamic", "faith", "gospel", "church", "quran", "mosque",
         "مذهبی", "اسلامی", "مسیحی", "قرآن", "کلیسا", "کلیسایی",
         "کامپوس", "campus",
