@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 86
-        versionName '1.9.6' // expose station startup diagnostics
+        versionCode 87
+        versionName '1.9.8' // expand Persian station discovery
     }
 
     signingConfigs {
