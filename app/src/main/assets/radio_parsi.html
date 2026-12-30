@@ -4,6 +4,31 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>رادیو پارسی</title>
+  <script>
+    (function () {
+      function showStartupError(message, line) {
+        try {
+          var count = document.getElementById("stationCount");
+          var note = document.getElementById("syncNote");
+          if (count) count.textContent = "خطای اجرای صفحه";
+          if (note) note.textContent = "خطای راه‌اندازی: " + String(message || "نامشخص").slice(0, 180) + (line ? " • خط " + line : "");
+        } catch (_e) {}
+      }
+      window.addEventListener("error", function (event) {
+        showStartupError(event && (event.message || (event.error && event.error.message)) || "خطای جاوااسکریپت", event && event.lineno);
+      });
+      window.addEventListener("unhandledrejection", function (event) {
+        var reason = event && event.reason;
+        showStartupError(reason && reason.message ? reason.message : String(reason || "وعده ناموفق"), 0);
+      });
+      setTimeout(function () {
+        var count = document.getElementById("stationCount");
+        if (count && count.textContent.indexOf("در حال بارگذاری") !== -1) {
+          showStartupError("اسکریپت صفحه اجرا شد اما نمایش فهرست کامل نشد", 0);
+        }
+      }, 7000);
+    })();
+  </script>
   <script async src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
     :root {
