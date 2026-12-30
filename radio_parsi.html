@@ -2105,7 +2105,7 @@ color: var(--text);
       const explicitTag = tagTokens.some((v) => ["persian", "farsi", "فارسی"].includes(v));
       // Arabic script alone is not proof of Persian audio.
       const persianName = (String(name || "").match(/[پچژگکی]/g) || []).length >= 2;
-      const combined = clean(\`\${name || ""} \${tags || ""}\`);
+      const combined = clean(`${name || ""} ${tags || ""}`);
       if (/(^|\s)(phungi|phung|audio pirates)(\s|$)/.test(combined)) return false;
       return explicitLanguage || explicitTag || persianName;
     }
