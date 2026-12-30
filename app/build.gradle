@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 88
-        versionName '1.9.9' // verify Persian stations and deduplicate sources
+        versionCode 89
+        versionName '1.10.0' // automatically repair failed Persian station streams
     }
 
     signingConfigs {
