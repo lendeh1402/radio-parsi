@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 91
-        versionName '1.10.2' // automatic repair after live playback failures
+        versionCode 92
+        versionName '1.10.3' // skip duplicate stream hosts and prefer healthy servers
     }
 
     signingConfigs {
