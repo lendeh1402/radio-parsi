@@ -372,7 +372,7 @@ class RadioPlaybackService : Service() {
         // Playback and recording must use the exact same HTTP stack and user-agent.
         sharedHttpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(Util.getUserAgent(this, "RadioParsi"))
-            .setConnectTimeoutMs(25000)
+            .setConnectTimeoutMs(10000)
             .setReadTimeoutMs(45000)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(mapOf("Accept" to "*/*", "Icy-MetaData" to "0"))
@@ -964,7 +964,7 @@ class RadioPlaybackService : Service() {
         private const val SLEEP_TIMER_PREFS = "radio_sleep_timer"
         private const val SLEEP_TIMER_END_AT_KEY = "end_at"
         private const val SERVICE_RESTORE_DELAY_MS = 900L
-        private const val CANDIDATE_TIMEOUT_MS = 35000L
+        private const val CANDIDATE_TIMEOUT_MS = 14000L
         private const val CANDIDATE_STALL_TIMEOUT_MS = 12000L
         private const val AUDIO_UNDERRUN_TIMEOUT_MS = 8000L
         private const val SERVER_COOLDOWN_MS = 180000L
