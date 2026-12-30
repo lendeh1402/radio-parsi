@@ -1196,6 +1196,23 @@ color: var(--text);
       }
       setPlayingVisual(Boolean(isPlaying), Boolean(isError));
       renderStations();
+
+      // When Android has exhausted the station's known URLs but the device is
+      // online, discover verified Persian mirrors once per cooldown window.
+      if (isError && networkAvailable && currentStation &&
+          String(currentStation.name || "") === String(title || "")) {
+        const repairId = String(currentStation.id || "");
+        const lastAttempt = automaticRepairCooldown.get(repairId) || 0;
+        if (repairId && Date.now() - lastAttempt >= AUTOMATIC_REPAIR_COOLDOWN_MS &&
+            !repairInFlight.has(repairId)) {
+          automaticRepairCooldown.set(repairId, Date.now());
+          repairStationStreams(currentStation).then((repaired) => {
+            if (!repaired && currentStation && String(currentStation.id) === repairId) {
+              playerStatusEl.textContent = "سرور جایگزین معتبر پیدا نشد؛ تلاش خودکار پس از بازگشت اتصال ادامه دارد.";
+            }
+          }).catch(() => {});
+        }
+      }
     };
 
     window.onNativeRecordingState = function(state, message) {
@@ -1641,6 +1658,9 @@ color: var(--text);
     }
 
     const repairInFlight = new Set();
+    // Avoid repeated discovery requests during a prolonged outage.
+    const automaticRepairCooldown = new Map();
+    const AUTOMATIC_REPAIR_COOLDOWN_MS = 5 * 60 * 1000;
 
     async function repairStationStreams(station) {
       const id = String(station && station.id || "");
