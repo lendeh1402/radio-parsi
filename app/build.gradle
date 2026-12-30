@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 94
-        versionName '1.10.5' // quicker server failover with weak-network tolerance
+        versionCode 95
+        versionName '1.10.6' // restore reliable connection timing after excessive pauses
     }
 
     signingConfigs {
