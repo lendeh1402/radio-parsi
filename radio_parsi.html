@@ -784,7 +784,7 @@ color: var(--text);
 
     // Keep previously discovered stations between launches. A failed directory
     // request must never shrink the user's station list.
-    const STATION_CACHE_KEY = "radio_parsi_station_cache_v10";
+    const STATION_CACHE_KEY = "radio_parsi_station_cache_v11";
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       // Multiple published IRIB stream families. Keep the primary CDN first,
@@ -1254,14 +1254,35 @@ color: var(--text);
     const healthInFlight = new Set();
     const healthSweep = { running: false, done: 0, total: 0 };
 
+    function canonicalStationUrl(value) {
+      try {
+        const parsed = new URL(String(value || "").trim());
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+        parsed.hash = "";
+        parsed.hostname = parsed.hostname.toLowerCase();
+        return parsed.toString().replace(/\/$/, "");
+      } catch (_e) { return ""; }
+    }
+
     function normalizeStationList(input) {
       const merged = [...BASE_STATIONS];
-      const seen = new Set(merged.map((s) => String(s.name || "").trim().toLowerCase()));
+      const seenNames = new Set();
+      const seenIds = new Set();
+      const seenUrls = new Set();
+      const remember = (station) => {
+        const nameKey = normalizeSearchText(station.name || "");
+        if (nameKey) seenNames.add(nameKey);
+        if (station.id) seenIds.add(String(station.id));
+        (Array.isArray(station.urls) ? station.urls : []).forEach((url) => {
+          const key = canonicalStationUrl(url);
+          if (key) seenUrls.add(key);
+        });
+      };
+      merged.forEach(remember);
       (Array.isArray(input) ? input : []).forEach((st) => {
         if (!st || typeof st !== "object" || typeof st.name !== "string") return;
-        const urls = Array.isArray(st.urls)
-          ? st.urls.filter((u) => typeof u === "string" && /^https?:\/\//i.test(u)).slice(0, 8)
-          : [];
+        const urls = [...new Set((Array.isArray(st.urls) ? st.urls : [])
+          .map(canonicalStationUrl).filter(Boolean))].slice(0, 8);
         if (!urls.length) return;
         const item = {
           id: String(st.id || ("cached-" + st.name)).slice(0, 120),
@@ -1273,10 +1294,11 @@ color: var(--text);
           preferDirect: Boolean(st.preferDirect),
           urls
         };
-        if (isExcludedStation(item)) return;
-        const key = item.name.toLowerCase();
-        if (seen.has(key)) return;
-        seen.add(key);
+        if (isExcludedStation(item) || !isPersianCandidate(item.name, item.tags, st.language)) return;
+        const nameKey = normalizeSearchText(item.name);
+        if ((item.id && seenIds.has(item.id)) || (nameKey && seenNames.has(nameKey)) ||
+            urls.some((url) => seenUrls.has(url))) return;
+        remember(item);
         merged.push(item);
       });
       return merged.filter((s) => !isExcludedStation(s));
@@ -2094,6 +2116,15 @@ color: var(--text);
       stationsContainerEl.replaceChildren(fragment);
     }
 
+    function isVerifiedAudioStation(item) {
+      if (!item || Number(item.lastcheckok) !== 1) return false;
+      const bitrate = Number(item.bitrate || 0);
+      const codec = String(item.codec || "").trim().toLowerCase();
+      // Require a recent successful Radio Browser check and real audio metadata.
+      return bitrate >= 16 && bitrate <= 2000 &&
+        /^(mp3|mpeg|aac|aac\+|ogg|opus|vorbis|flac|wma|wav|pcm|m4a)$/i.test(codec);
+    }
+
     function isPersianCandidate(name, tags, lang) {
       const clean = (value) => String(value || "").toLowerCase()
         .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
@@ -2103,7 +2134,6 @@ color: var(--text);
       const tagTokens = clean(tags).split(" ");
       const explicitLanguage = languageTokens.some((v) => ["persian", "farsi", "فارسی"].includes(v));
       const explicitTag = tagTokens.some((v) => ["persian", "farsi", "فارسی"].includes(v));
-      // Arabic script alone is not proof of Persian audio.
       const persianName = (String(name || "").match(/[پچژگکی]/g) || []).length >= 2;
       const combined = clean(`${name || ""} ${tags || ""}`);
       if (/(^|\s)(phungi|phung|audio pirates)(\s|$)/.test(combined)) return false;
@@ -2171,7 +2201,7 @@ color: var(--text);
           data.forEach((item, idx) => {
             const streamUrl = String(item.url_resolved || item.url || "").trim();
             // Accept only HTTP(S) endpoints and positively identified Persian stations.
-            if (!/^https?:\/\//i.test(streamUrl) || !isPersianCandidate(item.name, item.tags, item.language)) return;
+            if (!/^https?:\/\//i.test(streamUrl) || !canonicalStationUrl(streamUrl) || !isVerifiedAudioStation(item) || !isPersianCandidate(item.name, item.tags, item.language)) return;
             const domestic = isDomesticUrl(streamUrl) || String(item.countrycode || "").toUpperCase() === "IR";
             const candidate = {
               id: item.stationuuid || `rb-${idx}-${item.name}`,
