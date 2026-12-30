@@ -1686,7 +1686,18 @@ color: var(--text);
           .map(canonicalStationUrl).filter(Boolean)
           .filter((url, index, list) => list.indexOf(url) === index).slice(0, 8);
         saveCachedStations(allStations);
-        syncNoteEl.textContent = `سرور جایگزین سالم برای «${station.name}» پیدا شد؛ در حال آزمایش...`;
+        syncNoteEl.textContent = `سرور جایگزین سالم برای «${station.name}» پیدا شد؛ در حال اتصال مجدد پخش...`;
+        // If this is the selected station, hand the repaired URLs to the real
+        // Android playback service instead of stopping at the silent health probe.
+        if (currentStation && String(currentStation.id) === id) {
+          const candidates = buildStreamCandidates(station);
+          if (candidates.length) {
+            currentStation = station;
+            currentCandidates = candidates;
+            tryPlayCandidate(station, candidates, 0);
+            syncNoteEl.textContent = `سرور جایگزین برای «${station.name}» پیدا شد؛ پخش دوباره آغاز شد.`;
+          }
+        }
         return true;
       } catch (_e) { return false; }
       finally { repairInFlight.delete(id); }
