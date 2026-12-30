@@ -123,12 +123,22 @@ class RadioPlaybackService : Service() {
         return until > System.currentTimeMillis()
     }
 
-    private fun rankCandidates(urls: List<String>): List<String> =
-        urls.withIndex().sortedWith(
+    private fun rankCandidates(urls: List<String>): List<String> {
+        // Rank by the station-specific history first, then try each host only once.
+        // Several stream paths on the same host usually fail together; retrying
+        // each path wastes time without reaching a genuinely different server.
+        val ranked = urls.withIndex().sortedWith(
             compareBy<IndexedValue<String>> { isServerInCooldown(it.value) }
                 .thenByDescending { serverScore(it.value) }
                 .thenBy { it.index }
-        ).map { it.value }
+        )
+        val seenHosts = mutableSetOf<String>()
+        return ranked.filter { candidate ->
+            val host = try { Uri.parse(candidate.value).host?.lowercase().orEmpty() } catch (_: Exception) { "" }
+            val key = host.ifBlank { candidate.value.trim().lowercase() }
+            key.isNotBlank() && seenHosts.add(key)
+        }.map { it.value }
+    }
 
     private fun recordCandidateSuccess() {
         if (candidateLatencyRecorded) return
