@@ -784,7 +784,7 @@ color: var(--text);
 
     // Keep previously discovered stations between launches. A failed directory
     // request must never shrink the user's station list.
-    const STATION_CACHE_KEY = "radio_parsi_station_cache_v11";
+    const STATION_CACHE_KEY = "radio_parsi_station_cache_v12";
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       // Multiple published IRIB stream families. Keep the primary CDN first,
@@ -1640,6 +1640,58 @@ color: var(--text);
       }
     }
 
+    const repairInFlight = new Set();
+
+    async function repairStationStreams(station) {
+      const id = String(station && station.id || "");
+      if (!id || repairInFlight.has(id)) return false;
+      repairInFlight.add(id);
+      try {
+        const nameKey = normalizeSearchText(station.name || "");
+        if (!nameKey || nameKey.length < 4) return false;
+        const mirrors = ["de1", "nl1", "fr1"];
+        const endpoint = (mirror) =>
+          `https://${mirror}.api.radio-browser.info/json/stations/search?name=${encodeURIComponent(station.name)}&limit=30&hidebroken=true`;
+        const responses = await Promise.all(mirrors.map(async (mirror) => {
+          const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          let timer = null;
+          try {
+            const request = fetch(endpoint(mirror), controller ? { signal: controller.signal, cache: "no-store" } : { cache: "no-store" })
+              .then((res) => res.ok ? res.json() : null)
+              .then((data) => Array.isArray(data) ? data : []);
+            const deadline = new Promise((resolve) => {
+              timer = setTimeout(() => {
+                try { if (controller) controller.abort(); } catch (_e) {}
+                resolve([]);
+              }, 6500);
+            });
+            return await Promise.race([request, deadline]);
+          } catch (_e) { return []; }
+          finally { if (timer) clearTimeout(timer); }
+        }));
+        const currentUrls = new Set((station.urls || []).map(canonicalStationUrl).filter(Boolean));
+        const alternatives = [];
+        responses.flat().forEach((item) => {
+          const candidateName = normalizeSearchText(item && item.name || "");
+          const stream = canonicalStationUrl(item && (item.url_resolved || item.url));
+          if (!stream || currentUrls.has(stream) || !candidateName ||
+              !(candidateName === nameKey || candidateName.includes(nameKey) || nameKey.includes(candidateName)) ||
+              !isPersianCandidate(item.name, item.tags, item.language) ||
+              !isVerifiedAudioStation(item) || isExcludedStation({ name: item.name, tags: item.tags })) return;
+          if (!alternatives.includes(stream)) alternatives.push(stream);
+        });
+        if (!alternatives.length) return false;
+        // Put newly verified mirrors first, but keep old URLs as fallback.
+        station.urls = [...alternatives.slice(0, 2), ...(station.urls || [])]
+          .map(canonicalStationUrl).filter(Boolean)
+          .filter((url, index, list) => list.indexOf(url) === index).slice(0, 8);
+        saveCachedStations(allStations);
+        syncNoteEl.textContent = `سرور جایگزین سالم برای «${station.name}» پیدا شد؛ در حال آزمایش...`;
+        return true;
+      } catch (_e) { return false; }
+      finally { repairInFlight.delete(id); }
+    }
+
     async function runHealthSweep() {
       if (healthSweep.running) return;
       healthSweep.running = true;
@@ -1652,7 +1704,11 @@ color: var(--text);
         while (true) {
           const index = nextIndex++;
           if (index >= stations.length) return;
-          await requestStationHealth(stations[index]);
+          const firstCheck = await requestStationHealth(stations[index]);
+          if (firstCheck && firstCheck.ok === false && !firstCheck.timeout) {
+            const repaired = await repairStationStreams(stations[index]);
+            if (repaired) await requestStationHealth(stations[index]);
+          }
           healthSweep.done++;
           renderHealthDashboard();
         }
