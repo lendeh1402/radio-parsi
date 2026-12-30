@@ -2129,6 +2129,9 @@ color: var(--text);
         const mirrors = ["de1", "nl1", "fr1", "at1"];
         const queries = [
           "stations/bylanguage/persian?limit=250&hidebroken=false",
+          "stations/bylanguage/farsi?limit=250&hidebroken=false",
+          "stations/bytag/persian?limit=250&hidebroken=false",
+          "stations/bytag/farsi?limit=250&hidebroken=false",
           "stations/bycountryexact/Iran?limit=250&hidebroken=false"
         ];
         const requests = [];
@@ -2166,8 +2169,9 @@ color: var(--text);
           if (!data) return;
           reachableServers++;
           data.forEach((item, idx) => {
-            const streamUrl = item.url_resolved || item.url;
-            if (!streamUrl || !isPersianCandidate(item.name, item.tags, item.language)) return;
+            const streamUrl = String(item.url_resolved || item.url || "").trim();
+            // Accept only HTTP(S) endpoints and positively identified Persian stations.
+            if (!/^https?:\/\//i.test(streamUrl) || !isPersianCandidate(item.name, item.tags, item.language)) return;
             const domestic = isDomesticUrl(streamUrl) || String(item.countrycode || "").toUpperCase() === "IR";
             const candidate = {
               id: item.stationuuid || `rb-${idx}-${item.name}`,
