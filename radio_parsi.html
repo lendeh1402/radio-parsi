@@ -1352,12 +1352,15 @@ color: var(--text);
       } catch (_e) { return ""; }
     }
 
+    const failedStationLogoUrls = new Set();
+
     function stationLogoCandidates(st) {
       const candidates = [];
       const add = (value) => {
         const url = canonicalStationUrl(value || "");
-        if (url && !candidates.includes(url)) candidates.push(url);
+        if (url && !candidates.includes(url) && !failedStationLogoUrls.has(url)) candidates.push(url);
       };
+      // Prefer station-provided artwork before remote favicon services.
       add(st.logoUrl);
       (Array.isArray(st.logoUrls) ? st.logoUrls : []).forEach(add);
       add(st.favicon);
@@ -1370,11 +1373,11 @@ color: var(--text);
       };
       addDomain(st.homepage);
       (Array.isArray(st.urls) ? st.urls : []).forEach(addDomain);
-      domains.forEach((host) => {
+      domains.slice(0, 2).forEach((host) => {
         add(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`);
         add(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`);
       });
-      return candidates;
+      return candidates.slice(0, 6);
     }
 
     function normalizeStationList(input) {
@@ -2167,14 +2170,26 @@ color: var(--text);
         logo.className = "station-logo";
         logo.alt = "";
         logo.loading = "lazy";
+        logo.decoding = "async";
+        logo.fetchPriority = "low";
         logo.referrerPolicy = "no-referrer";
-        let logoIndex = 0;
-        logo.onerror = () => {
+        let logoIndex = -1;
+        const tryNextLogo = () => {
           logoIndex += 1;
-          if (logoIndex < logoUrls.length) logo.src = logoUrls[logoIndex];
-          else logo.remove();
+          while (logoIndex < logoUrls.length && failedStationLogoUrls.has(logoUrls[logoIndex])) logoIndex += 1;
+          if (logoIndex >= logoUrls.length) {
+            logo.remove();
+            return;
+          }
+          logo.src = logoUrls[logoIndex];
         };
-        logo.src = logoUrls[0];
+        logo.onerror = () => {
+          failedStationLogoUrls.add(logoUrls[logoIndex]);
+          if (failedStationLogoUrls.size > 300) failedStationLogoUrls.delete(failedStationLogoUrls.values().next().value);
+          tryNextLogo();
+        };
+        logo.onload = () => logo.classList.add("loaded");
+        tryNextLogo();
         artwork.appendChild(logo);
       }
 
