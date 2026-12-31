@@ -77,7 +77,7 @@ class MainActivity : Activity(), RadioPlaybackService.PlaybackListener {
         webView.addJavascriptInterface(ExoBridge(), "AndroidExo")
         bindService(Intent(this, RadioPlaybackService::class.java), connection, Context.BIND_AUTO_CREATE)
         
-        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.11.2")
+        webView.loadUrl("file:///android_asset/radio_parsi.html?v=1.11.3")
     }
 
     override fun onRecordingState(state: String, message: String) {
