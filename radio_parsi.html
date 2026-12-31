@@ -889,6 +889,26 @@ color: var(--text);
         badge: "داخلی",
         isDomestic: true,
         preferDirect: true,
+        logoUrl: (() => {
+          const logoDomains = {
+            "irib-iran": "radioiran.ir",
+            "irib-javan": "radiojavan.ir",
+            "irib-payam": "radiopayam.ir",
+            "irib-ava": "radioava.ir",
+            "irib-farhang": "radiofarhang.ir",
+            "irib-tehran": "radiotehran.ir",
+            "irib-varzesh": "radiovarzesh.ir",
+            "irib-quran": "radioquran.ir",
+            "irib-maaref": "radiomaaref.ir",
+            "irib-eghtesad": "radioeghtesad.ir",
+            "irib-salamat": "radiosalamat.ir",
+            "irib-namayesh": "radionamayesh.ir",
+            "irib-goftogu": "radiogoftogoo.ir",
+            "irib-saba": "radiosaba.ir"
+          };
+          const domain = logoDomains[id];
+          return domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128` : "";
+        })(),
         urls: [...new Set(urls)]
       };
     }
