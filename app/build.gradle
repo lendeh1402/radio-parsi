@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 95
-        versionName '1.10.6' // restore reliable connection timing after excessive pauses
+        versionCode 96
+        versionName '1.10.7' // refreshed station-card home experience
     }
 
     signingConfigs {
