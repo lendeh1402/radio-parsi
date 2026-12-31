@@ -2511,9 +2511,10 @@ color: var(--text);
       }
 
       try {
-        // Query several independent mirrors; keep the existing list until valid
-        // results arrive so a temporary network failure never empties the app.
-        const mirrors = ["de1", "nl1", "fr1", "at1"];
+        // Search directory mirrors adaptively: start with one mirror and only
+        // fan out when it yields too few distinct, verified Persian stations.
+        // This reduces needless requests on good connections while preserving fallback.
+        const mirrorGroups = [["de1"], ["nl1"], ["fr1", "at1"]];
         const queries = [
           "stations/bylanguage/persian?limit=250&hidebroken=false",
           "stations/bylanguage/farsi?limit=250&hidebroken=false",
@@ -2521,12 +2522,9 @@ color: var(--text);
           "stations/bytag/farsi?limit=250&hidebroken=false",
           "stations/bycountryexact/Iran?limit=250&hidebroken=false"
         ];
-        const requests = [];
-        mirrors.forEach((mirror) => queries.forEach((query) => {
-          requests.push(`https://${mirror}.api.radio-browser.info/json/${query}`);
-        }));
-
-        const results = await Promise.all(requests.map(async (url) => {
+        const results = [];
+        let reachableServers = 0;
+        const fetchDirectoryUrl = async (url) => {
           const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
           let timer = null;
           try {
@@ -2548,10 +2546,33 @@ color: var(--text);
           } finally {
             if (timer) clearTimeout(timer);
           }
-        }));
+        };
+
+        for (const group of mirrorGroups) {
+          const batch = await Promise.all(group.map((mirror) =>
+            Promise.all(queries.map((query) =>
+              fetchDirectoryUrl(`https://${mirror}.api.radio-browser.info/json/${query}`)
+            ))
+          ));
+          const batchResults = batch.flat();
+          results.push(...batchResults);
+          reachableServers += batchResults.filter(Array.isArray).length;
+
+          const verifiedKeys = new Set();
+          batchResults.forEach((data) => {
+            if (!Array.isArray(data)) return;
+            data.forEach((item) => {
+              const stream = canonicalStationUrl(item && (item.url_resolved || item.url));
+              if (!stream || !isVerifiedAudioStation(item) ||
+                  !isPersianCandidate(item.name, item.tags, item.language) ||
+                  isExcludedStation({ name: item.name, tags: item.tags })) return;
+              verifiedKeys.add(String(item.stationuuid || stream));
+            });
+          });
+          if (verifiedKeys.size >= 10) break;
+        }
 
         const fetched = [];
-        let reachableServers = 0;
         results.forEach((data) => {
           if (!data) return;
           reachableServers++;
