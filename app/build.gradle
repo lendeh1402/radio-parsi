@@ -16,8 +16,8 @@ android {
         applicationId 'ir.radioparsi.app'
         minSdk 23
         targetSdk 34
-        versionCode 98
-        versionName '1.10.9' // station logo sources for built-in IRIB stations
+        versionCode 99
+        versionName '1.11.0' // resilient logo fallback for international stations
     }
 
     signingConfigs {
