@@ -2556,7 +2556,6 @@ color: var(--text);
           ));
           const batchResults = batch.flat();
           results.push(...batchResults);
-          reachableServers += batchResults.filter(Array.isArray).length;
 
           const verifiedKeys = new Set();
           batchResults.forEach((data) => {
