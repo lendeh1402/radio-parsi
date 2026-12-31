@@ -378,6 +378,11 @@ color: var(--text);
       .station-card { grid-template-columns: 52px minmax(0, 1fr); padding: 10px; gap: 9px; }
       .station-art { width: 52px; height: 52px; border-radius: 14px; font-size: 23px; }
     }
+    .station-art { position: relative; overflow: hidden; }
+    .station-logo { width: 100%; height: 100%; object-fit: contain; padding: 5px; border-radius: inherit; background: rgba(255,255,255,.94); }
+    .station-meta { direction: rtl !important; text-align: right !important; word-break: normal !important; overflow-wrap: anywhere; }
+    .station-content .station-meta { color: #a8b8ca; font-size: 11px; }
+
 
     .station-card.playing {
       background: linear-gradient(180deg, rgba(16, 45, 35, 0.96), var(--card-active));
@@ -663,6 +668,18 @@ color: var(--text);
     .server-btn:disabled { opacity: .45; cursor: not-allowed; }
 
     .record-duration{background:#162233;color:#f8fafc;border:1px solid #10b981;border-radius:12px;padding:10px 6px;font:inherit;max-width:112px}.record-btn{background:#7f1d1d;color:#fff;border:1px solid #ef4444;border-radius:12px;padding:10px 12px;font:inherit;font-weight:700}.record-btn.recording{background:#991b1b;animation:recordPulse 1.4s infinite}@keyframes recordPulse{50%{opacity:.68}}
+    /* Compact sticky player while keeping every playback action available. */
+    body { padding-bottom: 158px; }
+    .player-bar { gap: 4px; padding: 5px 9px 6px; }
+    .now-row { gap: 6px; min-height: 27px; }
+    .now-title { font-size: 12px; }
+    .player-status { font-size: 10px; margin-top: 1px; }
+    .light-show { transform: scale(.88); transform-origin: center; }
+    .player-controls { gap: 4px; }
+    .stop-btn,.server-btn,.download-btn { padding: 5px 8px; font-size: 10px; }
+    .record-btn { padding: 5px 8px; font-size: 10px; }
+    .record-duration { padding: 5px 4px; font-size: 10px; max-width: 88px; }
+
     .download-btn {
       background: rgba(56, 189, 248, 0.16);
       color: #7dd3fc;
@@ -1340,6 +1357,7 @@ color: var(--text);
           name: st.name.trim().slice(0, 180),
           country: String(st.country || "International").slice(0, 100),
           tags: String(st.tags || "persian").slice(0, 500),
+          logoUrl: canonicalStationUrl(st.logoUrl || st.favicon || ""),
           badge: String(st.badge || (st.isDomestic ? "داخلی" : "خارجی")),
           isDomestic: Boolean(st.isDomestic),
           preferDirect: Boolean(st.preferDirect),
@@ -2095,7 +2113,19 @@ color: var(--text);
       const artwork = document.createElement("div");
       artwork.className = "station-art";
       artwork.setAttribute("aria-hidden", "true");
-      artwork.textContent = (String(st.name || "ر").trim().charAt(0) || "ر").toLocaleUpperCase("fa");
+      const fallbackLetter = (String(st.name || "ر").trim().charAt(0) || "ر").toLocaleUpperCase("fa");
+      artwork.textContent = fallbackLetter;
+      const logoUrl = canonicalStationUrl(st.logoUrl || st.favicon || "");
+      if (logoUrl) {
+        const logo = document.createElement("img");
+        logo.className = "station-logo";
+        logo.alt = "";
+        logo.loading = "lazy";
+        logo.referrerPolicy = "no-referrer";
+        logo.src = logoUrl;
+        logo.onerror = () => logo.remove();
+        artwork.appendChild(logo);
+      }
 
       const content = document.createElement("div");
       content.className = "station-content";
@@ -2116,7 +2146,7 @@ color: var(--text);
 
       const meta = document.createElement("div");
       meta.className = "station-meta";
-      meta.textContent = `${st.country}${st.tags ? " • " + st.tags : ""}`;
+      meta.textContent = String(st.country || "بین‌المللی").trim();
 
       const healthRow = document.createElement("div");
       healthRow.className = "health-row";
@@ -2339,6 +2369,7 @@ color: var(--text);
               name: (item.name || "شبکه رادیویی").trim(),
               country: domestic ? "Iran" : (item.country || "International"),
               tags: item.tags || "persian",
+              logoUrl: canonicalStationUrl(item.favicon || ""),
               badge: domestic ? "داخلی" : "خارجی",
               isDomestic: domestic,
               preferDirect: domestic,
