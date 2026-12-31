@@ -835,7 +835,7 @@ color: var(--text);
 
     // Keep previously discovered stations between launches. A failed directory
     // request must never shrink the user's station list.
-    const STATION_CACHE_KEY = "radio_parsi_station_cache_v12";
+    const STATION_CACHE_KEY = "radio_parsi_station_cache_v13";
 
     function createIribStation(id, nameFa, nameEn, slugs, tagsExtra) {
       // Multiple published IRIB stream families. Keep the primary CDN first,
@@ -1352,6 +1352,31 @@ color: var(--text);
       } catch (_e) { return ""; }
     }
 
+    function stationLogoCandidates(st) {
+      const candidates = [];
+      const add = (value) => {
+        const url = canonicalStationUrl(value || "");
+        if (url && !candidates.includes(url)) candidates.push(url);
+      };
+      add(st.logoUrl);
+      (Array.isArray(st.logoUrls) ? st.logoUrls : []).forEach(add);
+      add(st.favicon);
+      const domains = [];
+      const addDomain = (value) => {
+        try {
+          const host = new URL(value).hostname.toLowerCase().replace(/^www\\./, "");
+          if (host && !domains.includes(host)) domains.push(host);
+        } catch (_e) {}
+      };
+      addDomain(st.homepage);
+      (Array.isArray(st.urls) ? st.urls : []).forEach(addDomain);
+      domains.forEach((host) => {
+        add(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`);
+        add(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`);
+      });
+      return candidates;
+    }
+
     function normalizeStationList(input) {
       const merged = [...BASE_STATIONS];
       const seenNames = new Set();
@@ -1378,6 +1403,7 @@ color: var(--text);
           country: String(st.country || "International").slice(0, 100),
           tags: String(st.tags || "persian").slice(0, 500),
           logoUrl: canonicalStationUrl(st.logoUrl || st.favicon || ""),
+          logoUrls: Array.isArray(st.logoUrls) ? st.logoUrls.map(canonicalStationUrl).filter(Boolean).slice(0, 8) : [],
           badge: String(st.badge || (st.isDomestic ? "داخلی" : "خارجی")),
           isDomestic: Boolean(st.isDomestic),
           preferDirect: Boolean(st.preferDirect),
@@ -2135,15 +2161,20 @@ color: var(--text);
       artwork.setAttribute("aria-hidden", "true");
       const fallbackLetter = (String(st.name || "ر").trim().charAt(0) || "ر").toLocaleUpperCase("fa");
       artwork.textContent = fallbackLetter;
-      const logoUrl = canonicalStationUrl(st.logoUrl || st.favicon || "");
-      if (logoUrl) {
+      const logoUrls = stationLogoCandidates(st);
+      if (logoUrls.length) {
         const logo = document.createElement("img");
         logo.className = "station-logo";
         logo.alt = "";
         logo.loading = "lazy";
         logo.referrerPolicy = "no-referrer";
-        logo.src = logoUrl;
-        logo.onerror = () => logo.remove();
+        let logoIndex = 0;
+        logo.onerror = () => {
+          logoIndex += 1;
+          if (logoIndex < logoUrls.length) logo.src = logoUrls[logoIndex];
+          else logo.remove();
+        };
+        logo.src = logoUrls[0];
         artwork.appendChild(logo);
       }
 
@@ -2390,6 +2421,28 @@ color: var(--text);
               country: domestic ? "Iran" : (item.country || "International"),
               tags: item.tags || "persian",
               logoUrl: canonicalStationUrl(item.favicon || ""),
+              logoUrls: (() => {
+                const list = [];
+                const add = (value) => {
+                  const url = canonicalStationUrl(value || "");
+                  if (url && !list.includes(url)) list.push(url);
+                };
+                add(item.favicon || "");
+                const hosts = [];
+                const addHost = (value) => {
+                  try {
+                    const host = new URL(value).hostname.toLowerCase().replace(/^www\\./, "");
+                    if (host && !hosts.includes(host)) hosts.push(host);
+                  } catch (_e) {}
+                };
+                addHost(item.homepage || "");
+                addHost(streamUrl);
+                hosts.forEach((host) => {
+                  add(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`);
+                  add(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`);
+                });
+                return list.slice(0, 8);
+              })(),
               badge: domestic ? "داخلی" : "خارجی",
               isDomestic: domestic,
               preferDirect: domestic,
@@ -2406,7 +2459,7 @@ color: var(--text);
             !BASE_STATIONS.some((b) => b.id === s.id) &&
             isPersianCandidate(s.name, s.tags, s.language)
           );
-          const merged = normalizeStationList([...previousDynamic, ...fetched]);
+          const merged = normalizeStationList([...fetched, ...previousDynamic]);
           allStations = merged;
           saveCachedStations(allStations);
           renderStations();
