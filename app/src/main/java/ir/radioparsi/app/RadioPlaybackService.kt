@@ -965,8 +965,8 @@ class RadioPlaybackService : Service() {
         private const val SLEEP_TIMER_END_AT_KEY = "end_at"
         private const val SERVICE_RESTORE_DELAY_MS = 900L
         private const val CANDIDATE_TIMEOUT_MS = 14000L
-        private const val CANDIDATE_STALL_TIMEOUT_MS = 9000L
-        private const val AUDIO_UNDERRUN_TIMEOUT_MS = 8000L
+        private const val CANDIDATE_STALL_TIMEOUT_MS = 16000L
+        private const val AUDIO_UNDERRUN_TIMEOUT_MS = 12000L
         private const val SERVER_COOLDOWN_MS = 180000L
         private const val MAX_SERVER_COOLDOWN_MS = 1800000L
         private const val STABLE_SESSION_RESET_SECONDS = 120L
